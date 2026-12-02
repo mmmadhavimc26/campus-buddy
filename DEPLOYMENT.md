@@ -1,62 +1,48 @@
-# Database and hosting handoff
+# MVP setup
 
-## Current status
+For the current Supabase + Google Maps walkthrough, use [CONNECT_AND_TEST.md](CONNECT_AND_TEST.md). You can run `supabase/setup-mvp.sql` instead of the individual schema/seed/MVP migrations below. Assign the admin account separately afterwards.
 
-The frontend works locally. Supabase database tables and Render configuration are prepared in this repository, but no Supabase project has been connected and no Render site has been deployed. Account access is required to finish those external steps.
+## Supabase
 
-## Architecture
+For a new database, run supabase/schema.sql followed by supabase/seed.sql in the Supabase SQL Editor.
 
-```text
-Visitor's browser
-  ├── Render Static Site: HTML / CSS / JS / interactive SVG map
-  ├── Supabase REST: campus locations, graph connections, feedback
-  └── Browser localStorage: saved places and recent views
+For your existing campus database, run these additive migrations in order.
+
+1. supabase/location-suggestions.sql
+2. supabase/mvp-features.sql
+3. supabase/student-access.sql
+
+For the required-pin update, rerun supabase/location-suggestions.sql in your existing database. It requires coordinates for new visitor submissions while keeping old requests readable. This policy affects every version connected to that same database.
+
+Create admin@example.com under Authentication > Users, choose its password, and confirm the account. Run supabase/admin-setup.sql to grant administrator access. Create a regular user to test signed-in visitor access.
+
+Copy .env.example to .env and fill the values.
+
+```dotenv
+SUPABASE_URL=https://xgvzrlnzfqckvqphqfyv.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your_publishable_key
+GOOGLE_MAPS_API_KEY=your_restricted_browser_key
 ```
 
-Graph calculations run in the browser. Supabase stores the data; it does not calculate routes. A separate always-running application server is unnecessary for this version.
-
-## Database
-
-1. Create/select a free Supabase project.
-2. Run `supabase/schema.sql` in SQL Editor. It creates tables, enables row-level security and grants only map reads and feedback inserts to visitors.
-3. Run `supabase/seed.sql` to add the illustrative routing dataset. This does not overwrite existing rows.
-4. Retrieve the project URL and publishable key. Use these two values for the frontend. A server secret or service-role key must never be included.
-5. Manage records and feedback in the Supabase dashboard. Public visitors cannot read feedback or modify the map.
-
-| Table | Contents | Visitor permissions |
-| --- | --- | --- |
-| locations | Names, categories, schematic positions, descriptions, aliases, facilities | Read |
-| paths | Connected location IDs, route weight, distance verification flag | Read |
-| feedback | Location reference, message, status and creation time | Insert message + location only |
-
-Saved places and recents are browser-local, separated by signed-in account and not synchronized across devices. The website now has login and an admin location editor. Follow `ACCOUNTS.md` to create Auth users and grant the first administrator access using `supabase/admin-setup.sql`.
+Restart the local server after changing settings. Confirm About this map reports a database connection. Supabase holds shared data for all copies connected to the same project.
 
 ## Render
 
-1. Put the repository in your GitHub account.
-2. Create a Render **Static Site** connected to it.
-3. Set build command to `npm run build` and publish directory to `dist`.
-4. Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as build environment variables.
-5. Deploy, then check About this map reports a database connection. A fallback warning means it is showing the demo dataset instead.
+Publish this folder in its own repository, or set its folder as the Root Directory in a repository containing several versions. Create a Render Static Site.
 
-The `render.yaml` file also supports creating the static site through a Render Blueprint. Both environment values must be set together; for local-only mode leave both empty. Changing them requires a new build.
+- Build command `npm ci && npm run build`
+- Publish directory `dist`
+- Environment variables SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and GOOGLE_MAPS_API_KEY
 
-## Distance verification
+Deploy after adding the environment settings. The frontend uses Supabase for authentication and database access. This version uses the campus graph for directions.
 
-The photo has no usable calibrated scale in this application. Do not derive metres from an arbitrary pixels-to-metres factor. For each actual walkable connection:
+## Test on the deployed site
 
-1. Verify the entrance, endpoints and accessible path on site.
-2. Measure the path length (including bends), or obtain a georeferenced path with a reliable scale.
-3. Store the metre length in `paths.distance` and set `distance_verified = true`.
+1. Sign in as a regular user and open the QR link in a new tab of the same browser. Confirm the account is retained.
+2. Open the QR in a private window. Confirm the map and directions work as a guest.
+3. Submit a missing-location request with a pin as a guest. Open it as the administrator, verify the position and route connection, and publish. Confirm another browser sees the place after refresh.
+4. Close a walkway as administrator. Confirm a visitor's active route updates. Reopen it and test again.
+5. Sign out in one tab. Confirm another signed-in tab switches to guest access.
+6. Download the gate QR from the public HTTPS site for printing.
 
-Only a route with all its segments verified displays metres and a walking-time estimate. The estimate uses 80 metres/minute, excluding stops and indoor delays. The layout is redrawn from the historical signboard; connections are inferred rather than surveyed. The interactive map includes junctions and path bends.
-
-## Before the presentation
-
-- Confirm Supabase is active; free projects can be paused for inactivity.
-- Check Render serves the page and bundled image.
-- Find a route and confirm it highlights on the routing graph.
-- Submit a test report and verify it appears in the Supabase dashboard.
-- Confirm a visitor cannot read the feedback table or edit locations via the public API.
-
-Reference documentation: https://render.com/docs/static-sites and https://supabase.com/pricing .
+Verify the real campus walkways before marking accessibility or metre distances as confirmed. A new published place is connected by a schematic line to the selected anchor, so the admin must verify that connection.

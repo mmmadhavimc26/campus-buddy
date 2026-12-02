@@ -5,6 +5,30 @@ import {locationChanges} from '../src/location-editor.js';
 const memory=()=>{const values=new Map();return {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};};
 const reply=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json'}});
 const config={supabaseUrl:'https://campus.supabase.co',supabaseKey:'sb_publishable_example'};
+
+test('old tab sessions migrate and a logout prevents their restoration in other tabs', async () => {
+  const storage=memory(), legacyStorage=memory(), staleTab=memory();
+  const key='vjti-session:demo', saved=JSON.stringify({demo:true,role:'admin'});
+  legacyStorage.setItem(key,saved);
+  staleTab.setItem(key,saved);
+  const client=createAccountClient({}, {storage,legacyStorage});
+  await client.restore();
+  assert.equal(client.state().admin,true);
+  assert.equal(legacyStorage.getItem(key),null);
+  await client.signOut();
+  const other=createAccountClient({}, {storage,legacyStorage:staleTab});
+  await other.restore();
+  assert.equal(other.state().user,null);
+});
+
+test('cleared persistent storage signs an existing client out on restore', async () => {
+  const storage=memory(), client=createAccountClient({}, {storage,legacyStorage:memory()});
+  await client.signIn('admin@demo.local','Admin123!');
+  storage.removeItem('vjti-session:demo');
+  await client.restore();
+  assert.equal(client.state().user,null);
+  assert.equal(client.state().admin,false);
+});
 test('demo student cannot edit; demo administrator can; sign out removes access',async()=>{
   const storage=memory(),client=createAccountClient({}, {storage});
   await assert.rejects(client.signIn('student@demo.local','wrong'));
@@ -32,6 +56,32 @@ test('real administrator membership is rechecked before editing',async()=>{
   const fetcher=async(url)=>url.includes('grant_type=password')?reply({access_token:'token',refresh_token:'refresh',expires_in:3600,user:{id:'admin-1'}}):reply(granted?[{user_id:'admin-1'}]:[]);
   const client=createAccountClient(config,{fetcher,storage:memory()});await client.signIn('admin@example.com','password');await client.requireAdmin();
   granted=false;await assert.rejects(client.requireAdmin());assert.equal(client.state().admin,false);
+});
+
+test('registration sends credentials only to Supabase and never assigns roles or stores a password', async () => {
+  const storage=memory(), calls=[];
+  const client=createAccountClient(config,{storage,legacyStorage:memory(),fetcher:async (url,options)=>{
+    calls.push({url,body:JSON.parse(options.body)});
+    return reply({id:'new-user',user_metadata:{role:'admin'}});
+  }});
+  const result=await client.signUp(' student@example.com ','a-test-password','http://localhost:5176/?account=confirm');
+  assert.equal(result.confirmationRequired,true);
+  assert.deepEqual(calls[0].body,{email:'student@example.com',password:'a-test-password'});
+  assert.equal(new URL(calls[0].url).searchParams.get('redirect_to'),'http://localhost:5176/?account=confirm');
+  assert.equal(client.state().user,null);
+  assert.equal(client.state().admin,false);
+  assert.equal(storage.getItem('vjti-session:'+config.supabaseUrl),null);
+  await assert.rejects(client.signUp('student@example.com','short','https://campus.example/'),/at least 8/);
+  await assert.rejects(client.signUp('student@example.com','a-test-password','http://campus.example/'),/requires HTTPS/);
+  assert.equal(calls.length,1);
+});
+
+test('auto-confirm registration still requires explicit sign-in and demo registration is unavailable', async () => {
+  const client=createAccountClient(config,{storage:memory(),fetcher:async()=>reply({access_token:'unused',refresh_token:'unused',user:{id:'u1'}})});
+  assert.equal((await client.signUp('user@example.com','a-test-password','https://campus.example/')).confirmationRequired,false);
+  assert.equal(client.state().user,null);
+  const demo=createAccountClient({}, {storage:memory()});
+  await assert.rejects(demo.signUp('user@example.com','a-test-password','https://campus.example/'),/database is connected/);
 });
 test('expired tokens refresh and demo sessions cannot be used with cloud configuration',async()=>{
   const storage=memory();storage.setItem('vjti-session:'+config.supabaseUrl,JSON.stringify({demo:true,role:'admin'}));

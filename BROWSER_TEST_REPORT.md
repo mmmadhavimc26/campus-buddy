@@ -1,61 +1,19 @@
-# Browser test report — 4 November 2026
+# MVP verification - 2 December 2026
 
-## Results
+Build passed with Supabase configured. All 25 unit/account tests and all 30 browser scenarios passed in Microsoft Edge. Browser coverage includes desktop/mobile campus navigation, required suggestion pins, zoom/drag/reset, admin review and publication, walkway changes, persistent login, and cross-tab logout.
 
-Microsoft Edge (headless, installed browser), desktop 1440 × 1000 and mobile viewport 390 × 844.
+Google directions were tested using simulated Google library responses. Checks cover route rendering, distance/time estimates, instructions and warnings, missing keys, no available route, script failure, stale responses, current-location permission, and denial recovery. No real billed Google request was made because a key has not been supplied.
 
-- Browser tests: **10 passed**.
-- Core/account tests: **17 passed**.
-- Build: passed with Supabase configuration.
-- Live Supabase: 45 location/junction rows, 47 paths, valid layout, email authentication enabled.
-- Anonymous reads of feedback and administrator membership: correctly denied.
+The combined setup SQL was executed twice against a local PostgreSQL-compatible PGlite runtime. Both executions passed. Guests could insert a valid pinned request; missing and out-of-bounds pins were rejected. Guest access to protected requests and location updates was denied. An administrator could read and publish a request, and repeating publication returned the same location without duplication.
 
-## Browser-tested features
+Live Supabase checks confirmed authentication health and public campus locations. The new paths.is_closed column was missing. The combined SQL migration must still be run in the user's project. A real browser loaded the preview and confirmed Connected to the campus database, hidden demo-login controls, and the Google setup notice.
 
-| Feature | Result and scope |
-| --- | --- |
-| Interactive campus map | Clicked a live building and verified its information card |
-| Directory | Live data loads with 31 named places |
-| Alias search | Searched CCF and verified the shared Library footprint is highlighted |
-| Category filter | Hostels filter updates the list and dims unrelated buildings |
-| Building/floor information | Security Office shows the other places in building 11 |
-| Saved places and recent views | Saved a place, reloaded and verified browser persistence |
-| BFS route | Chose start/destination and verified the route and endpoint markers |
-| Swap / clear route | Verified reversed endpoints and removal of the route |
-| Pan / zoom / reset | Exercised controls and dragging in the rendered map |
-| Login form | Checked real-mode validation and that demo buttons are hidden |
-| Feedback form | Submitted in an isolated demo browser session and verified local storage |
-| Demo administrator | Signed in, edited Library information, saved, and verified map/directory updates after reload |
-| Demo student | Signed in and verified the admin editor is unavailable |
-| Mobile layout | Verified no horizontal overflow and selected a location on the mobile viewport |
+Live admin login, suggestion writes, publishing, cross-device updates, and real Google estimates remain to be verified after the user completes account/migration/key setup. No live database rows were changed during this verification. Render has not been redeployed. Campus geometry and internal distances remain schematic.
 
-## Issues found and fixed
+Account registration update: simulated Supabase signup/sign-in, confirmation-return URL cleanup, duplicate-password validation, email errors, ordinary-user permissions, session restore, and sign-out were exercised. Public Supabase settings confirm email/password and registration are enabled, with email confirmation required. No live user was created and no confirmation email was sent during testing. Real login with a user-entered password and mailbox delivery remain joint-test steps.
 
-1. A search matching a secondary location (CCF) dimmed its shared primary building (Library). Shared building IDs now remain highlighted when any of their locations matches.
-2. Wrapped select labels were ambiguous to browser label lookup. Starting point, Destination, Location and Place selects now have explicit accessible labels. Browser route and admin editor flows pass after the fix.
+Google OAuth and domain update: tested PKCE-bound start/callback, verified-user fetch, URL cleanup, cancelled/unsolicited callbacks, student/visitor badges, reload and logout using simulated provider responses. The combined SQL was applied twice locally. Confirmed mc.vjti.ac.in addresses qualify; unconfirmed addresses, suffix lookalikes and subdomains do not. User metadata cannot grant status, and authenticated users cannot edit the trusted domain list. The live Google provider is disabled, so actual Google authorization remains pending user configuration.
 
-## What is not yet verified live
+Distance estimate update - 3 December 2026: added 11 landmark references and 55 pair combinations. A separate map dialog models editable start/end floors, via-ground or confirmed direct indoor connections, and explicit detour/corridor/stair allowances. Missing floors block the combined estimate rather than becoming ground floor. All 27 unit/account tests and 12 targeted browser checks passed, including mobile layout and existing map flows. Public sources establish some room floors; stair lengths, corridors, detours, pin accuracy and connectivity remain unmeasured. No live Supabase rows or graph weights were changed. Render deployment is pending.
 
-- Signing in to the actual admin@example.com account and its administrator membership.
-- An authenticated admin edit persisted to the real Supabase database.
-- A feedback submission persisted to real Supabase.
-- Another real visitor receiving an admin edit through the 30-second refresh.
-
-Admin editing and feedback browser tests used an isolated local demo configuration. They did not mutate the live Supabase project. No account password was requested or used, and no test feedback was sent to the live database.
-
-## Future features
-
-- Add/delete campus locations and position them on the map.
-- Add/edit walkway connections and manage closures.
-- Administrator feedback inbox and report status changes.
-- Verified campus data, measured route lengths and walking-time estimates.
-- Public Render deployment and configured GitHub repository.
-- Account registration/password-reset screens and cross-device saved places.
-- GPS current position after geographic calibration; accessibility and indoor routes.
-- Separate BFS/DFS/Dijkstra comparison view for academic demonstrations.
-
-## Re-run
-
-Install development dependencies with `npm install`. Start the local site with `npm run dev`, then run `npm run test:browser`. The tests use the installed Microsoft Edge browser; they do not download another browser. The live tests expect the Supabase project URL and publishable key in `.env`.
-
-The browser runner produces `playwright-report/index.html`, `test-results/campus-desktop.png` and `test-results/campus-mobile.png`. These generated artifacts are ignored by Git.
+Hosted release preparation - 3 December 2026: production URL campus-buddy-nymn.onrender.com was reachable and served the original version before publishing. Supabase public configuration was present. The current release build, all 27 unit/account tests, and the full 32-case Edge browser suite passed locally. Source scan found no local key values or private-key material in the 64 source files. Live Google Maps remains unconfigured. Hosted account/permission/write checks need verification after Render deploys the current source.

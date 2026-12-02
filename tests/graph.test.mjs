@@ -40,3 +40,19 @@ test('same location, disconnected graph and invalid input',()=>{
   assert.throws(()=>validateGraph(locations,[{from:'gate',to:'main',distance:-1}]));
   assert.throws(()=>validateGraph([...locations,locations[0]],paths));
 });
+
+
+test('reversed duplicate paths use consistent distance and geometry', () => {
+  const nodes = locations.slice(0, 3), [a, b, c] = nodes;
+  const edges = [
+    {from:a.id, to:b.id, distance:100, distance_verified:false},
+    {from:b.id, to:a.id, distance:1, distance_verified:true, points:[[b.x,b.y],[500,500],[a.x,a.y]]},
+    {from:b.id, to:c.id, distance:1, distance_verified:true},
+    {from:a.id, to:c.id, distance:5, distance_verified:true}
+  ];
+  const result = findRoute(nodes, edges, a.id, c.id, 'dijkstra');
+  assert.equal(result.distance, 2);
+  assert.equal(result.distanceVerified, true);
+  assert.deepEqual(routeCoordinates(nodes, edges, result.route), [[a.x,a.y],[500,500],[b.x,b.y],[c.x,c.y]]);
+  assert.equal(findRoute(nodes, edges, c.id, a.id, 'dijkstra').distance, 2);
+});

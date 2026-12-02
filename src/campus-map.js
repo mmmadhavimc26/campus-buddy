@@ -55,7 +55,7 @@ export function renderCampusMap({locations,paths,route=[],selected=null,visibleI
   <text x="979" y="430" transform="rotate(-82 979 430)" class="road-label">LADY JEHANGIR ROAD</text>
   <text x="479" y="728" class="road-label">VJTI ROAD</text>
   <text x="86" y="43" class="map-section-label">Academic blocks</text><text x="704" y="43" class="map-section-label">Hostels & sports</text>`;
-  for(const e of paths){const a=lookup.get(e.from),b=lookup.get(e.to),line=e.points??[[a.x,a.y],[b.x,b.y]];html+=`<polyline class="campus-walkway" points="${line.map(p=>p.join(',')).join(' ')}"/>`;}
+  for(const e of paths){const a=lookup.get(e.from),b=lookup.get(e.to),line=e.points??[[a.x,a.y],[b.x,b.y]];html+=`<polyline class="campus-walkway${e.is_closed===true?' closed':''}" points="${line.map(p=>p.join(',')).join(' ')}"/>`;}
   for(const f of grounds){const n=lookup.get(f.location),center=project([f.shape.reduce((s,p)=>s+p[0],0)/f.shape.length,f.shape.reduce((s,p)=>s+p[1],0)/f.shape.length]);html+=`<g ${n?attrs(n,selected,visibleIds):'class="map-ground"'}><polygon class="ground-shape" points="${points(f.shape)}"/><text class="ground-label" text-anchor="middle" x="${center[0]}" y="${center[1]}">${esc(n?.name??f.label)}</text>${n?`<title>${esc(n.name)}</title>`:''}</g>`;}
   const cricket=lookup.get('cricket'),[cx,cy]=project([2875,852]);html+=`<g ${cricket?attrs(cricket,selected,visibleIds):''}><ellipse class="ground-shape cricket-field" cx="${cx}" cy="${cy}" rx="56" ry="143"/><rect x="${cx-6}" y="${cy-33}" width="12" height="66" fill="#d8d2b6"/><text class="ground-label" x="${cx}" y="${cy+64}" text-anchor="middle">${esc(cricket?.name??'Cricket ground')}</text></g>`;
   for(const f of footprints){const node=lookup.get(f.location),related=selectedNode?.building_id===f.id,labelNode=related?selectedNode:node;
@@ -69,6 +69,9 @@ export function renderCampusMap({locations,paths,route=[],selected=null,visibleI
     html+=`<g ${node?attrs(related?selectedNode:node,selected,visibleIds):'class="reference-footprint"'}><polygon class="building-shape ${related?'building-selected':''}" points="${points(f.shape)}"/><title>${esc(labelNode?.name??f.label.join(' '))} · Signboard ${esc(f.id)}</title><circle class="building-number" cx="${pos[0]}" cy="${pos[1]-5}" r="12"/><text class="number-label" x="${pos[0]}" y="${pos[1]-1}" text-anchor="middle">${esc(f.id)}</text>${labels.map((line,i)=>`<text class="building-label" x="${pos[0]}" y="${pos[1]+21+i*12}" text-anchor="middle">${esc(line)}</text>`).join('')}</g>`;
   }
   for(const id of ['gate','gate-south']){const n=lookup.get(id);if(n)html+=`<g ${attrs(n,selected,visibleIds)}><rect class="gate-symbol" x="${n.x-8}" y="${n.y-5}" width="16" height="10"/><text class="gate-label" text-anchor="middle" x="${n.x}" y="${n.y+22}">${esc(n.name)}</text></g>`;}
+  for (const n of locations.filter(place => place.id.startsWith('suggested-'))) {
+    html += `<g ${attrs(n,selected,visibleIds)}><circle class="published-pin" cx="${n.x}" cy="${n.y}" r="8"/><text class="building-label" x="${n.x}" y="${n.y + 20}" text-anchor="middle">${esc(n.name)}</text></g>`;
+  }
   if(route.length){html+=`<polyline class="selected-route" points="${routeCoordinates(locations,paths,route).map(p=>p.join(',')).join(' ')}"/>`;for(const [index,id] of [[0,route[0]],[1,route.at(-1)]]){const n=lookup.get(id);html+=`<g class="route-marker"><circle cx="${n.x}" cy="${n.y}" r="12"/><text x="${n.x}" y="${n.y+4}" text-anchor="middle">${index?'B':'A'}</text></g>`;}}
   return html;
 }

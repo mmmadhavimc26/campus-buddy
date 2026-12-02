@@ -5,6 +5,14 @@ import {distancePresentation} from './distance.js';
 import {createAccountClient} from './account.js';
 import {mountAccountUI} from './account-ui.js';
 import {locationChanges} from './location-editor.js';
+import {mountGateQr} from './gate-qr.js';
+import {mountLocationRequests} from './location-requests.js';
+import {mountPathStatus} from './path-status.js';
+import {mountPublishLocation} from './publish-location.js';
+import {mountGoogleDirections} from './google-directions.js';
+import {mountSignup} from './signup.js';
+import {mountGoogleLogin} from './google-login.js';
+import {mountLandmarkEstimates} from './landmark-estimates.js';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
@@ -13,6 +21,7 @@ let locations=demoLocations, paths=demoPaths, category='All places', selected=nu
 if(!Array.isArray(favorites)) favorites=[]; if(!Array.isArray(recent)) recent=[];
 const config=window.CAMPUS_CONFIG??{}, cloud=Boolean(config.supabaseUrl&&config.supabaseKey);
 let toastTimer,cloudReady=false,accountId=null;
+let publishing;
 const account=createAccountClient(config,{onChange:renderAccount});
 function personalKey(name){return `vjti-${name}:${account.state().user?.id??'guest'}`;}
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
@@ -22,6 +31,11 @@ async function api(table,options={}){
   if(!response.ok)throw new Error(`Database request failed (${response.status}).`);
   const body=await response.text();
   return body?JSON.parse(body):null;
+}
+function rpc(name, payload) { return api(`rpc/${name}`, {method: 'POST', body: JSON.stringify(payload)}); }
+function usablePaths() {
+  const stepFreeOnly = $('step-free-only').checked;
+  return paths.filter(path => path.is_closed !== true && (!stepFreeOnly || path.step_free === true));
 }
 const byId=id=>locations.find(n=>n.id===id);
 function renderDirectory(){
@@ -52,9 +66,11 @@ function renderMap(){
   $('campus-map').innerHTML=renderCampusMap({locations,paths,route,selected,visibleIds:new Set(matchedPlaces().map(n=>n.id))});
   applyView();
 }
+
 function selectLocation(id){
   const n=byId(id);if(!n)return;selected=id;recent=[id,...recent.filter(x=>x!==id)].slice(0,5);save(personalKey('recent'),recent);renderDirectory();renderMap();
-  const nearby=locations.filter(x=>x.id!==id&&['Library','Food & facilities'].includes(x.category)).map(x=>({n:x,result:findRoute(locations,paths,id,x.id,'bfs')})).filter(x=>x.result.route.length).sort((a,b)=>a.result.distance-b.result.distance).slice(0,3);
+  const openPaths = usablePaths();
+  const nearby=locations.filter(x=>x.id!==id&&['Library','Food & facilities'].includes(x.category)).map(x=>({n:x,result:findRoute(locations,openPaths,id,x.id,'bfs')})).filter(x=>x.result.route.length).sort((a,b)=>a.result.distance-b.result.distance).slice(0,3);
   $('building-card').hidden=false;
   $('building-card').innerHTML=`<button class="close-card" id="close-card" aria-label="Close building details">×</button><span class="badge">${esc(n.category)} · Building ${esc(n.reference_no??n.building_id??'')}</span><h2>${esc(n.name)}</h2><p class="floor-info">${esc(n.floor??'')}${n.room?` · ${esc(n.room)}`:''}</p>${n.description&&!n.description.startsWith('Shown at marker')?`<p class="location-description">${esc(n.description)}</p>`:''}${n.opening_hours?`<p class="location-hours">Hours: ${esc(n.opening_hours)}</p>`:''}${visiblePlaces().filter(other=>other.id!==id&&other.building_id===n.building_id).length?`<div class="shared-building">Also in building ${esc(n.building_id)}${visiblePlaces().filter(other=>other.id!==id&&other.building_id===n.building_id).map(other=>`<button data-location="${esc(other.id)}">${esc(other.name)} <small>${esc(other.floor??'')}</small></button>`).join('')}</div>`:''}<div class="facilities">${n.facilities.map(f=>`<span>${esc(f)}</span>`).join('')}</div><div class="card-actions"><button id="favorite">${favorites.includes(id)?'Remove from saved':'Save place'}</button><button class="go" id="navigate">Directions</button></div><div class="nearby">Nearby${nearby.map(({n,result})=>`<button data-location="${esc(n.id)}">${esc(n.name)} <span style="float:right">${result.distanceVerified?`${result.distance} m`:''}</span></button>`).join('')}</div>`;
   $('close-card').onclick=()=>{$('building-card').hidden=true;selected=null;renderMap();renderDirectory();};
@@ -68,15 +84,39 @@ $('search').oninput=()=>{renderDirectory();renderMap();};
 $('saved-toggle').onclick=()=>{savedOnly=!savedOnly;renderDirectory();renderMap();};
 $('explore-tab').onclick=()=>setTab('explore');$('route-tab').onclick=()=>setTab('route');
 $('swap').onclick=()=>{const value=$('start').value;$('start').value=$('destination').value;$('destination').value=value;};
-$('route-form').onsubmit=e=>{e.preventDefault();try{
-  const result=findRoute(locations,paths,$('start').value,$('destination').value,'bfs');route=result.route;view={x:0,y:0,w:1000,h:760};renderMap();$('building-card').hidden=true;
+let activeTrip;
+function showRoute(result, algorithm = 'bfs', name = '', refresh = false) {
+  if (!refresh) {
+    activeTrip = {start: $('start').value, destination: $('destination').value, algorithm, name};
+    view={x:0,y:0,w:1000,h:760};
+    $('building-card').hidden=true;
+  }
+  route=result.route;
+  renderMap();
   const display=distancePresentation(result);
   $('route-result').innerHTML=route.length?`${result.distanceVerified?`<div class="route-summary"><div><strong>${display.value}<small> ${display.unit}</small></strong><small>Distance</small></div><div><strong>${display.time}<small> min</small></strong><small>Walking time</small></div></div>`:'<p class="route-notice">Distance not measured. Walking time unavailable.</p>'}${route.length===1?'<p class="muted">The starting point and destination are the same.</p>':`<ol class="route-steps">${route.filter(id=>byId(id).kind!=='junction').map(id=>`<li>${esc(byId(id).name)}</li>`).join('')}</ol>`}<button class="text-button" id="clear-route">Clear route</button>`:'<p class="empty">No connected route was found. Try another destination.</p>';
-  if($('clear-route'))$('clear-route').onclick=()=>{route=[];renderMap();$('route-result').innerHTML='';};
-}catch(error){toast(error.message);}};
+  if (name && route.length) $('route-result').innerHTML = `<p class="muted">${esc(name)} route</p>${$('route-result').innerHTML}`;
+  if (!route.length && $('step-free-only').checked) $('route-result').innerHTML = '<p class="empty">No connected route with verified step-free paths was found.</p>';
+  if (!route.length) $('route-result').innerHTML += '<button class="text-button" id="clear-route">Clear route</button>';
+  $('clear-route').onclick=()=>{activeTrip=undefined;route=[];renderMap();$('route-result').innerHTML='';};
+}
+function refreshRoute() {
+  if (!activeTrip) return;
+  const {start, destination, algorithm, name} = activeTrip;
+  if (!byId(start) || !byId(destination)) { activeTrip=undefined; route=[]; renderMap(); $('route-result').textContent='One of these locations is no longer available.'; return; }
+  const allowed = usablePaths();
+  const weights = allowed;
+  showRoute(findRoute(locations, weights, start, destination, algorithm), algorithm, name, true);
+}
+$('route-form').onsubmit = event => {
+  event.preventDefault();
+  try { showRoute(findRoute(locations, usablePaths(), $('start').value, $('destination').value, 'bfs')); }
+  catch (error) { toast(error.message); }
+};
+$('step-free-only').onchange = refreshRoute;
 $('zoom-in').onclick=()=>zoom(.8);$('zoom-out').onclick=()=>zoom(1.25);$('zoom-reset').onclick=()=>{view={x:0,y:0,w:1000,h:760};applyView();};
 let drag=null;
-$('map-viewport').addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('[data-location]'))return;drag={x:e.clientX,y:e.clientY,view:{...view}};$('map-viewport').setPointerCapture(e.pointerId);});
+$('map-viewport').addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('[data-location]')||!$('publish-map-hint').hidden)return;drag={x:e.clientX,y:e.clientY,view:{...view}};$('map-viewport').setPointerCapture(e.pointerId);});
 $('map-viewport').addEventListener('pointermove',e=>{if(!drag)return;const rect=$('campus-map').getBoundingClientRect(),scale=Math.max(view.w/rect.width,view.h/rect.height);view.x=drag.view.x-(e.clientX-drag.x)*scale;view.y=drag.view.y-(e.clientY-drag.y)*scale;applyView();});
 $('map-viewport').addEventListener('pointerup',()=>drag=null);$('map-viewport').addEventListener('pointercancel',()=>drag=null);
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!$('feedback-dialog').open){e.preventDefault();setTab('explore');$('search').focus();}});
@@ -88,7 +128,12 @@ $('about-close').onclick=()=>$('about-dialog').close();
 function renderAccount(state){
   $('login-open').hidden=Boolean(state.user);$('logout').hidden=!state.user;$('admin-open').hidden=!state.admin;
   $('account-label').textContent=state.user?(state.demo?'Demo '+(state.admin?'admin':'student'):state.user.email):'';
+  $('account-type').hidden=!state.user||state.demo||(!state.admin&&!state.accountType);
+  $('account-type').textContent=state.admin?'Administrator':state.accountType==='student'?'Student':state.accountType==='visitor'?'Visitor':'';
   if(!state.admin&&$('admin-dialog').open)$('admin-dialog').close();
+  if(!state.admin&&$('requests-dialog').open)$('requests-dialog').close();
+  if(!state.admin&&$('path-status-dialog').open)$('path-status-dialog').close();
+  publishing?.accountChanged();
   const identity=state.user?.id??'guest';
   if(identity!==accountId){accountId=identity;favorites=read(personalKey('favorites'),identity==='guest'?read('vjti-favorites',[]):[]);recent=read(personalKey('recent'),identity==='guest'?read('vjti-recent',[]):[]);if(!Array.isArray(favorites))favorites=[];if(!Array.isArray(recent))recent=[];renderDirectory();renderMap();}
 }
@@ -96,7 +141,7 @@ async function reloadLocations(){
   const [nodes,edges]=await Promise.all([api('locations?select=*'),api('paths?select=*')]);
   validateGraph(nodes,edges);if(nodes.some(n=>n.layout_version!==layoutVersion))throw new Error('Database layout is out of date.');
   locations=nodes;paths=edges;cloudReady=true;initializeLocations();
-  if(route.length)$('route-form').onsubmit({preventDefault(){}});
+  refreshRoute();
   if(selected&&byId(selected))selectLocation(selected);
   $('data-status').textContent='Connected to the campus database.';
 }
@@ -115,19 +160,45 @@ async function saveLocation(id,changes,original){
 }
 mountAccountUI({account,getLocations:()=>locations,saveLocation,notify:toast,onSaved:async updated=>{
   locations=locations.map(n=>n.id===updated.id?updated:n);category='All places';initializeLocations();
-  if(route.length)$('route-form').onsubmit({preventDefault(){}});
+  refreshRoute();
   if(selected===updated.id)selectLocation(updated.id);
 }});
+mountSignup({account});
+const googleLogin=mountGoogleLogin({account,notify:toast});
 if(!cloud){
   const patches=read('vjti-demo-location-edits',{});
-  locations=demoLocations.map(n=>{try{const patch=patches[n.id];if(!patch)return n;return {...n,...locationChanges({...patch,facilities:Array.isArray(patch.facilities)?patch.facilities.join('\n'):'',aliases:Array.isArray(patch.aliases)?patch.aliases.join('\n'):''})};}catch{return n;}});
+  const published = Object.values(read('vjti-demo-published-locations', {}));
+  const pathStatus = read('vjti-demo-path-status', {});
+  locations=[...demoLocations,...published.map(row=>row.location)].map(n=>{try{const patch=patches[n.id];if(!patch)return n;return {...n,...locationChanges({...patch,facilities:Array.isArray(patch.facilities)?patch.facilities.join('\n'):'',aliases:Array.isArray(patch.aliases)?patch.aliases.join('\n'):''})};}catch{return n;}});
+  paths = [...demoPaths, ...published.map(row => row.path)].map(edge => ({...edge, ...pathStatus[`${edge.from}|${edge.to}`]}));
 }
+mountGateQr();
+mountLandmarkEstimates();
+mountGoogleDirections(config);
+publishing = mountPublishLocation({account, rpc, cloud, read, save, getGraph: () => ({locations, paths}), show2D: renderMap, onPublished: async published => {
+  if (cloud) { await reloadLocations(); return; }
+  locations = [...locations.filter(place => place.id !== published.location.id), published.location];
+  paths = [...paths.filter(edge => edge.to !== published.location.id), published.path];
+  initializeLocations();
+  refreshRoute();
+}});
+mountLocationRequests({account, api, cloud, read, save, getGraph: () => ({locations, paths}), onPublish: publishing.open});
+mountPathStatus({account, api, cloud, read, save, getGraph: () => ({locations, paths}), onSaved: (edge, patch) => {
+  paths = paths.map(candidate => candidate === edge ? {...candidate, ...patch} : candidate);
+  renderMap();
+  refreshRoute();
+}});
 initializeLocations();renderAccount(account.state());
-await account.restore();
+const linkedStart = new URLSearchParams(window.location?.search ?? '').get('from');
+if (linkedStart && visiblePlaces().some(place => place.id === linkedStart)) {
+  $('start').value = linkedStart;
+  setTab('route');
+}
+if(!await googleLogin.completeReturn())await account.restore();
 if(cloud){
   $('data-status').textContent='Connecting to the database…';
   try{await reloadLocations();}catch{$('data-status').textContent='Database unavailable. Using local map data.';toast('Database unavailable. Using local map data.');}
   // Refresh public map data for other visitors without changing an open editor.
   const refresh=()=>{if(!document.hidden&&!$('admin-dialog').open)reloadLocations().catch(()=>{$('data-status').textContent='Database unavailable. Showing the last loaded map.';});};
-  setInterval(refresh,30000);window.addEventListener('focus',refresh);
+  setInterval(refresh,10000);window.addEventListener('focus',refresh);
 }

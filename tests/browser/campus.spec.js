@@ -1,4 +1,19 @@
 import {test,expect} from '@playwright/test';
+import {locations, paths} from '../../src/data.js';
+
+// Opt in to real database checks with CAMPUS_LIVE_TESTS=1.
+test.beforeEach(async ({page}) => {
+  if (process.env.CAMPUS_LIVE_TESTS === '1') return;
+  await page.route('**/config.js', route => route.fulfill({contentType:'text/javascript', body:'window.CAMPUS_CONFIG = {supabaseUrl: "https://campus-fixture.example", supabaseKey: "sb_publishable_test"};'}));
+  await page.route('https://campus-fixture.example/**', route => {
+    const headers = {'access-control-allow-origin':'*', 'access-control-allow-headers':'apikey,content-type,authorization'};
+    if (route.request().method() === 'OPTIONS') return route.fulfill({status:204, headers});
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/rest/v1/locations') return route.fulfill({json:locations, headers});
+    if (path === '/rest/v1/paths') return route.fulfill({json:paths, headers});
+    return route.fulfill({status:404, json:{message:'Unexpected test request'}, headers});
+  });
+});
 
 async function loaded(page){
   await page.goto('/');
@@ -8,7 +23,7 @@ async function demo(page){
   await page.route('**/config.js',route=>route.fulfill({contentType:'text/javascript',body:'window.CAMPUS_CONFIG = {};'}));
   await page.goto('/');await expect(page.locator('#location-count')).toHaveText('31 places');
 }
-test('live campus data loads and the map is interactive',async({page})=>{
+test('campus data loads and the map is interactive',async({page})=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await loaded(page);await expect(page.locator('#location-count')).toHaveText('31 places');
   expect(await page.locator('#campus-map [data-location]').count()).toBeGreaterThan(25);
@@ -45,7 +60,7 @@ test('BFS directions, swapping endpoints and clearing the route work',async({pag
   await page.getByLabel('Starting point',{exact:true}).selectOption('gate');await page.getByLabel('Destination',{exact:true}).selectOption('library');
   await page.getByRole('button',{name:'Find route',exact:true}).click();
   await expect(page.locator('.selected-route')).toHaveCount(1);await expect(page.locator('.route-marker')).toHaveCount(2);
-  await expect(page.locator('.route-steps')).toContainText('Library');await expect(page.locator('#route-result')).toContainText('Walking time unavailable');
+  await expect(page.locator('#route-result .route-steps')).toContainText('Library');await expect(page.locator('#route-result')).toContainText('Walking time unavailable');
   await expect(page.locator('#algorithm')).toHaveCount(0);
   await page.getByRole('button',{name:'Swap starting point and destination'}).click();
   await expect(page.locator('#start')).toHaveValue('library');await expect(page.locator('#destination')).toHaveValue('gate');
@@ -59,16 +74,16 @@ test('map zoom, pan and reset work',async({page})=>{
   const box=await page.locator('#map-viewport').boundingBox();await page.mouse.move(box.x+15,box.y+15);await page.mouse.down();await page.mouse.move(box.x+90,box.y+45,{steps:8});await page.mouse.up();
   await expect(map).not.toHaveAttribute('viewBox','0 0 1000 760');await page.getByRole('button',{name:'Reset map view'}).click();
 });
-test('live login form validates input and disables demo accounts',async({page})=>{
+test('database login form validates input and disables demo accounts',async({page})=>{
   await loaded(page);await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await expect(page.locator('#login-dialog')).toBeVisible();await expect(page.locator('#demo-logins')).toBeHidden();
-  await page.getByLabel('Email',{exact:true}).fill('invalid-email');await page.getByLabel('Password',{exact:true}).fill('not-a-real-password');
+  await page.getByRole('dialog', {name:'Sign in',exact:true}).getByLabel('Email',{exact:true}).fill('invalid-email');await page.getByRole('dialog', {name:'Sign in',exact:true}).getByLabel('Password',{exact:true}).fill('not-a-real-password');
   await page.locator('#login-submit').click();expect(await page.locator('#login-email').evaluate(n=>n.validity.typeMismatch)).toBe(true);
   await expect(page.locator('#admin-open')).toBeHidden();await page.getByRole('button',{name:'Close sign in'}).click();
 });
 test('demo feedback form saves a report locally without writing to Supabase',async({page})=>{
   await demo(page);await page.getByRole('button',{name:'Report a problem',exact:true}).click();
-  await page.getByLabel('Details',{exact:true}).fill('Browser test: please check the library opening hours.');
+  await page.locator('#feedback-dialog').getByLabel('Details',{exact:true}).fill('Browser test: please check the library opening hours.');
   await page.getByRole('button',{name:'Submit',exact:true}).click();await expect(page.locator('#feedback-result')).toContainText('Saved on this device');
   const reports=await page.evaluate(()=>JSON.parse(localStorage.getItem('vjti-feedback')));expect(reports.at(-1).message).toContain('Browser test');
 });

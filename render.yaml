@@ -1,11 +1,13 @@
 services:
   - type: web
-    name: vjti-campus-navigator
+    name: campus-buddy
     runtime: static
-    buildCommand: npm run build
+    buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     envVars:
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
         sync: false

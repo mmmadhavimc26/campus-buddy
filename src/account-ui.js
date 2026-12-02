@@ -4,17 +4,19 @@ export function mountAccountUI({account,getLocations,saveLocation,onSaved,notify
   let original=null,saving=false;
   function openLogin(){
     const state=account.state();$('login-result').textContent='';$('demo-logins').hidden=state.configured;
-    $('login-note').textContent=state.configured?'Use the email and password created in Supabase.':'Try a student or administrator account below.';
+    $('signup-open').hidden=!state.configured;
+    $('login-note').textContent=state.configured?'Use Google or your email and password. Student accounts use a verified @mc.vjti.ac.in email. New here? Create an account below.':'Try a student or administrator account below.';
     $('login-dialog').showModal();
   }
   $('login-open').onclick=openLogin;$('login-close').onclick=()=>$('login-dialog').close();
   for(const role of ['student','admin'])$('demo-'+role).onclick=()=>{$('login-email').value=role==='admin'?'admin@demo.local':'student@demo.local';$('login-password').value=role==='admin'?'Admin123!':'Student123!';$('login-result').textContent='Demo login filled. Click Sign in.';};
   $('login-form').onsubmit=async event=>{
-    event.preventDefault();$('login-submit').disabled=true;$('login-result').textContent='Signing in…';
+    event.preventDefault();if($('login-submit').disabled)return;$('login-submit').disabled=true;$('login-result').textContent='Signing in…';
     try{const state=await account.signIn($('login-email').value,$('login-password').value);$('login-password').value='';$('login-dialog').close();notify(state.demo?'Signed in to the demo account.':'Signed in.');}
     catch(error){$('login-result').textContent=error.message;}
     finally{$('login-submit').disabled=false;}
   };
+  $('login-dialog').addEventListener('close', () => { $('login-password').value=''; });
   $('logout').onclick=async()=>{try{await account.signOut();notify('Signed out.');}catch{notify('Signed out on this device. The network request failed.');}};
   function fillEditor(){
     const record=getLocations().find(n=>n.id===$('admin-location').value&&n.kind!=='junction');if(!record)return;

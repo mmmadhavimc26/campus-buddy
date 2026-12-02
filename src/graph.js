@@ -1,3 +1,14 @@
+// The map treats each connection as bidirectional. Reconcile older reversed rows.
+export function routingPaths(paths) {
+  const connections = new Map();
+  for (const edge of paths) {
+    const key = JSON.stringify([edge.from, edge.to].sort());
+    const previous = connections.get(key);
+    if (!previous || edge.distance < previous.distance) connections.set(key, edge);
+  }
+  return [...connections.values()];
+}
+
 export function validateGraph(locations, paths) {
   if (!Array.isArray(locations) || !locations.length || !Array.isArray(paths)) throw new Error('Invalid campus dataset.');
   const ids = new Set();
@@ -17,7 +28,7 @@ export function validateGraph(locations, paths) {
 export function findRoute(locations, paths, start, end, algorithm='dijkstra') {
   validateGraph(locations, paths);
   const graph = new Map(locations.map(n=>[n.id,[]]));
-  for (const p of paths) { graph.get(p.from).push({id:p.to,distance:p.distance,verified:p.distance_verified===true}); graph.get(p.to).push({id:p.from,distance:p.distance,verified:p.distance_verified===true}); }
+  for (const p of routingPaths(paths)) { graph.get(p.from).push({id:p.to,distance:p.distance,verified:p.distance_verified===true}); graph.get(p.to).push({id:p.from,distance:p.distance,verified:p.distance_verified===true}); }
   if (!graph.has(start) || !graph.has(end)) throw new Error('Select valid campus locations.');
   if (!['bfs','dfs','dijkstra'].includes(algorithm)) throw new Error('Unknown algorithm.');
   const frontier=[start], discovered=new Set([start]), visited=[], parent=new Map(), cost=new Map([[start,0]]);
@@ -43,6 +54,7 @@ export function findRoute(locations, paths, start, end, algorithm='dijkstra') {
   return {route:[],distance:0,distanceVerified:false,minutes:null,visited};
 }
 export function routeCoordinates(locations,paths,route){
+  paths = routingPaths(paths);
   const lookup=new Map(locations.map(n=>[n.id,n]));
   if(!route.length)return [];
   const result=[[lookup.get(route[0]).x,lookup.get(route[0]).y]];

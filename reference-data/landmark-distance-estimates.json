@@ -1,0 +1,654 @@
+{
+  "method": "Haversine distance between public listing pins, rounded to 5 metres",
+  "status": "provisional_reference_only",
+  "warning": "Published pins and floors require confirmation. Straight-line values are Haversine calculations. Floor-inclusive ranges use explicit illustrative detour/corridor/stair assumptions, not Google walking routes. Do not mark graph distances verified from these estimates.",
+  "officialContext": {
+    "mca": "https://vjti.ac.in/master-of-computer-applications/",
+    "canteen": "https://vjti.ac.in/other-facilities/"
+  },
+  "points": [
+    {
+      "id": "mca",
+      "name": "MCA Department",
+      "latitude": 19.0218236,
+      "longitude": 72.8559779,
+      "source": "https://in.near-place.com/vjti-mca-department-h-r-mahajani-marg-matunga-east-mumbai",
+      "note": "MCA is separately listed on the third floor. Pin and interior paths need confirmation.",
+      "floor": 3,
+      "floorSource": "https://vjti.ac.in/master-of-computer-applications/"
+    },
+    {
+      "id": "canteen",
+      "name": "Canteen",
+      "latitude": 19.0225233,
+      "longitude": 72.8562021,
+      "source": "https://yappe.in/maharashtra/mumbai/vjti-canteen/506600",
+      "mapReference": "https://maps.google.com/maps?iwloc=&output=embed&q=19.0225233%2C72.8562021&t=&z=13",
+      "note": "Coordinate in the Google Maps embed linked by the listing. Pin and entrance need campus verification.",
+      "floor": 0,
+      "floorSource": "https://vjti.ac.in/wp-content/uploads/2024/06/Tender-Copy-for-AMC-for-Water-Coolers-and-Water-purifiers-in-VJTI-Premises.2023-24.pdf"
+    },
+    {
+      "id": "library",
+      "name": "Library",
+      "latitude": 19.0220494,
+      "longitude": 72.8560737,
+      "source": "https://in.near-place.com/library-nearby-vjti-library-matunga-mumbai/pl",
+      "note": "Public listing coordinate; entrance and internal access not verified.",
+      "floor": 1,
+      "floorSource": "https://vjti.ac.in/wp-content/uploads/2024/06/Tender-Copy-for-AMC-for-Water-Coolers-and-Water-purifiers-in-VJTI-Premises.2023-24.pdf"
+    },
+    {
+      "id": "electrical",
+      "name": "Electrical Engineering",
+      "latitude": 19.0217844,
+      "longitude": 72.856367,
+      "source": "https://in.near-place.com/university-nearby-electrical-engineering-department-vjti-college-vjti-road-matunga-mumbai",
+      "note": "Department spans multiple floors. Choose the floor of the room being visited.",
+      "floor": null,
+      "floorSource": "https://vjti.ac.in/wp-content/uploads/2024/06/Tender-Copy-for-AMC-for-Water-Coolers-and-Water-purifiers-in-VJTI-Premises.2023-24.pdf"
+    },
+    {
+      "id": "computer",
+      "name": "Computer Engineering & IT",
+      "latitude": 19.0218371,
+      "longitude": 72.8561089,
+      "source": "https://in.near-place.com/computer-engineering-information-technology-dept-vjti-170-nathalal-parekh-marg-wadla-village-wadala-mumbai",
+      "note": "Second-floor Computer Engineering is one documented destination. The department also has ground-floor rooms. Choose the floor of the actual room.",
+      "floor": 2,
+      "floorSource": "https://vjti.ac.in/wp-content/uploads/2024/06/Tender-Copy-for-AMC-for-Water-Coolers-and-Water-purifiers-in-VJTI-Premises.2023-24.pdf"
+    },
+    {
+      "id": "civil",
+      "name": "Civil & Environmental Engineering",
+      "latitude": 19.022438,
+      "longitude": 72.8565337,
+      "source": "https://in.near-place.com/civil-environmental-engg-dept-vjti-matunga-mumbai",
+      "floor": null,
+      "note": "Public listing pin. Room floor, entrance and actual route need confirmation."
+    },
+    {
+      "id": "mechanical",
+      "name": "Mechanical & Production Engineering",
+      "latitude": 19.0237924,
+      "longitude": 72.8568676,
+      "source": "https://in.near-place.com/vjti-mechanical-and-production-engineering-dept-balkrishna-sule-marg-matunga-mumbai",
+      "floor": null,
+      "note": "Public listing pin. Room floor, entrance and actual route need confirmation."
+    },
+    {
+      "id": "ecell",
+      "name": "E-Cell",
+      "latitude": 19.0224216,
+      "longitude": 72.8564046,
+      "source": "https://in.near-place.com/e-cell-vjti-vjti-road-matunga-mumbai",
+      "floor": null,
+      "note": "Public listing pin. Room floor, entrance and actual route need confirmation."
+    },
+    {
+      "id": "machines",
+      "name": "Electrical Machines Lab",
+      "latitude": 19.022341,
+      "longitude": 72.8563587,
+      "source": "https://in.near-place.com/university-nearby-electrical-machines-lab-matunga-mumbai",
+      "floor": null,
+      "note": "Public listing pin. Room floor, entrance and actual route need confirmation."
+    },
+    {
+      "id": "netlab",
+      "name": "Netlab",
+      "latitude": 19.0232644,
+      "longitude": 72.856018,
+      "source": "https://in.near-place.com/university-nearby-vjti-netlab-matunga-mumbai",
+      "floor": null,
+      "note": "Public listing pin. Room floor, entrance and actual route need confirmation."
+    },
+    {
+      "id": "bungalow",
+      "name": "Director’s Bungalow",
+      "latitude": 19.0235842,
+      "longitude": 72.8561444,
+      "source": "https://in.near-place.com/university-nearby-vjti-directors-bungalow-matunga-mumbai",
+      "floor": null,
+      "note": "Public listing pin. Room floor, entrance and actual route need confirmation."
+    }
+  ],
+  "pairs": [
+    {
+      "from": "mca",
+      "to": "canteen",
+      "estimated_metres": 80,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": 3,
+      "floor_inclusive_model_metres": [
+        125,
+        195
+      ]
+    },
+    {
+      "from": "mca",
+      "to": "library",
+      "estimated_metres": 25,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": 4,
+      "floor_inclusive_model_metres": [
+        70,
+        130
+      ]
+    },
+    {
+      "from": "mca",
+      "to": "electrical",
+      "estimated_metres": 40,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mca",
+      "to": "computer",
+      "estimated_metres": 15,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": 5,
+      "floor_inclusive_model_metres": [
+        65,
+        125
+      ]
+    },
+    {
+      "from": "mca",
+      "to": "civil",
+      "estimated_metres": 90,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mca",
+      "to": "mechanical",
+      "estimated_metres": 240,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mca",
+      "to": "ecell",
+      "estimated_metres": 80,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mca",
+      "to": "machines",
+      "estimated_metres": 70,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mca",
+      "to": "netlab",
+      "estimated_metres": 160,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mca",
+      "to": "bungalow",
+      "estimated_metres": 195,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "canteen",
+      "to": "library",
+      "estimated_metres": 55,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": 1,
+      "floor_inclusive_model_metres": [
+        80,
+        130
+      ]
+    },
+    {
+      "from": "canteen",
+      "to": "electrical",
+      "estimated_metres": 85,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "canteen",
+      "to": "computer",
+      "estimated_metres": 75,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": 2,
+      "floor_inclusive_model_metres": [
+        110,
+        175
+      ]
+    },
+    {
+      "from": "canteen",
+      "to": "civil",
+      "estimated_metres": 35,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "canteen",
+      "to": "mechanical",
+      "estimated_metres": 160,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "canteen",
+      "to": "ecell",
+      "estimated_metres": 25,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "canteen",
+      "to": "machines",
+      "estimated_metres": 25,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "canteen",
+      "to": "netlab",
+      "estimated_metres": 85,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "canteen",
+      "to": "bungalow",
+      "estimated_metres": 120,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "library",
+      "to": "electrical",
+      "estimated_metres": 45,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "library",
+      "to": "computer",
+      "estimated_metres": 25,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": 3,
+      "floor_inclusive_model_metres": [
+        60,
+        110
+      ]
+    },
+    {
+      "from": "library",
+      "to": "civil",
+      "estimated_metres": 65,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "library",
+      "to": "mechanical",
+      "estimated_metres": 210,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "library",
+      "to": "ecell",
+      "estimated_metres": 55,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "library",
+      "to": "machines",
+      "estimated_metres": 45,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "library",
+      "to": "netlab",
+      "estimated_metres": 135,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "library",
+      "to": "bungalow",
+      "estimated_metres": 170,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "electrical",
+      "to": "computer",
+      "estimated_metres": 30,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "electrical",
+      "to": "civil",
+      "estimated_metres": 75,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "electrical",
+      "to": "mechanical",
+      "estimated_metres": 230,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "electrical",
+      "to": "ecell",
+      "estimated_metres": 70,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "electrical",
+      "to": "machines",
+      "estimated_metres": 60,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "electrical",
+      "to": "netlab",
+      "estimated_metres": 170,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "electrical",
+      "to": "bungalow",
+      "estimated_metres": 200,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "computer",
+      "to": "civil",
+      "estimated_metres": 80,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "computer",
+      "to": "mechanical",
+      "estimated_metres": 230,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "computer",
+      "to": "ecell",
+      "estimated_metres": 70,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "computer",
+      "to": "machines",
+      "estimated_metres": 60,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "computer",
+      "to": "netlab",
+      "estimated_metres": 160,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "computer",
+      "to": "bungalow",
+      "estimated_metres": 195,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "civil",
+      "to": "mechanical",
+      "estimated_metres": 155,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "civil",
+      "to": "ecell",
+      "estimated_metres": 15,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "civil",
+      "to": "machines",
+      "estimated_metres": 20,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "civil",
+      "to": "netlab",
+      "estimated_metres": 105,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "civil",
+      "to": "bungalow",
+      "estimated_metres": 135,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mechanical",
+      "to": "ecell",
+      "estimated_metres": 160,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mechanical",
+      "to": "machines",
+      "estimated_metres": 170,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mechanical",
+      "to": "netlab",
+      "estimated_metres": 105,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "mechanical",
+      "to": "bungalow",
+      "estimated_metres": 80,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "ecell",
+      "to": "machines",
+      "estimated_metres": 10,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "ecell",
+      "to": "netlab",
+      "estimated_metres": 100,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "ecell",
+      "to": "bungalow",
+      "estimated_metres": 130,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "machines",
+      "to": "netlab",
+      "estimated_metres": 110,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "machines",
+      "to": "bungalow",
+      "estimated_metres": 140,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    },
+    {
+      "from": "netlab",
+      "to": "bungalow",
+      "estimated_metres": 40,
+      "distance_type": "straight_line",
+      "walking_distance_verified": false,
+      "floor_levels_via_ground": null,
+      "floor_inclusive_model_metres": null
+    }
+  ],
+  "floorEstimateModel": {
+    "status": "illustrative_assumptions_not_surveyed",
+    "horizontalDetourMultiplier": [
+      1.15,
+      1.5
+    ],
+    "totalCorridorAllowanceMetres": [
+      10,
+      30
+    ],
+    "stairPathMetresPerFloor": [
+      8,
+      14
+    ],
+    "defaultConnection": "via_ground",
+    "exclusions": [
+      "lift travel and waiting time",
+      "measured indoor corridors",
+      "verified building connectivity",
+      "verified current pin accuracy"
+    ],
+    "note": "These are chosen modeling allowances, not measured VJTI distances or confidence intervals. Floor traversal is start+end via ground, or absolute difference only when a continuous indoor connection is confirmed."
+  }
+}
