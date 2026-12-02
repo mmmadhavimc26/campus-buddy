@@ -8,6 +8,7 @@ test('distance estimates include floors, allow connected-building scenarios and 
   await page.getByRole('button',{name:'Distance estimates',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Campus distance estimates'});
   await expect(dialog.getByRole('status')).toContainText('125–195 m, including 3 floor levels');
+  await expect(page.locator('#estimate-breakdown')).toContainText('Ground travel allowance: 93–122 m. Stair travel: 24–42 m. Corridor allowance: 10–30 m.');
   await expect(dialog.getByLabel('Starting room floor')).toHaveValue('3');
   await expect(dialog.getByLabel('Destination room floor')).toHaveValue('0');
   await expect(dialog.getByLabel('From landmark').locator('option')).toHaveCount(11);
@@ -18,12 +19,16 @@ test('distance estimates include floors, allow connected-building scenarios and 
   await dialog.getByLabel('To landmark').selectOption('civil');
   await expect(dialog.getByLabel('Destination room floor')).toHaveValue('');
   await expect(dialog.getByRole('status')).toContainText('Select the room floor at both ends');
+  await expect(page.locator('#estimate-breakdown')).toBeEmpty();
   await dialog.getByLabel('Destination room floor').fill('2');
   await expect(dialog.getByRole('status')).toContainText('including 1 floor level');
   await dialog.getByLabel('Destination room floor').fill('-1');
   await expect(dialog.getByRole('status')).toContainText('floor from 0 to 20');
   await dialog.getByRole('button',{name:'Close distance estimates'}).click();
   await expect(page.locator('#campus-map')).toBeVisible();
+  await page.getByRole('tab',{name:'Directions',exact:true}).click();
+  await page.getByRole('button',{name:'Estimate distance',exact:true}).click();
+  await expect(dialog).toBeVisible();
 });
 
 test('distance calculator fits a phone screen',async({page})=>{

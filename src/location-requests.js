@@ -11,16 +11,27 @@ export function mountLocationRequests({account, api, cloud, read, save, getGraph
   const list = $('requests-list');
   const status = $('requests-status');
   const pinPanel = $('suggestion-pin-panel');
+  let adminCreation = false;
   const pin = mountSuggestionPin({
     panel: pinPanel, container: $('suggestion-map-container'), hint: $('suggestion-pin-hint'),
     clear: $('suggestion-pin-clear'), getGraph
   });
 
-  $('suggestion-open').onclick = () => {
+  function openSuggestion(asAdmin = false) {
+    adminCreation = asAdmin;
+    $('suggestion-title').textContent = asAdmin ? 'Add a location' : 'Suggest a missing location';
+    $('suggestion-submit').textContent = asAdmin ? 'Continue to publish' : 'Send suggestion';
     $('suggestion-status').textContent = '';
-    $('suggestion-mode').textContent = cloud ? 'A campus map administrator will review your suggestion.' : 'Demo mode. Suggestions stay on this browser.';
+    $('suggestion-mode').textContent = asAdmin
+      ? 'Enter the place details and set its pin. Next, choose a category and walkway connection to publish it.'
+      : cloud ? 'A campus map administrator will review your suggestion.' : 'Demo mode. Suggestions stay on this browser.';
     suggestionDialog.showModal();
     pinPanel.open = true;
+  }
+  $('suggestion-open').onclick = () => openSuggestion();
+  $('admin-add-location').onclick = async () => {
+    try { await account.requireAdmin(); openSuggestion(true); }
+    catch (error) { $('admin-result').textContent = error.message; }
   };
   $('suggestion-close').onclick = () => suggestionDialog.close();
 
@@ -46,16 +57,29 @@ export function mountLocationRequests({account, api, cloud, read, save, getGraph
     submit.disabled = true;
     $('suggestion-status').textContent = 'Sending suggestion…';
     try {
+      let row;
+      if (adminCreation) await account.requireAdmin();
       if (cloud) {
-        await api(table, {method: 'POST', headers: {Prefer: 'return=minimal'}, body: JSON.stringify(suggestion)});
+        const response = await api(table, {method: 'POST', headers: {Prefer: adminCreation ? 'return=representation' : 'return=minimal'}, body: JSON.stringify(suggestion)});
+        if (adminCreation) {
+          if (!Array.isArray(response) || response.length !== 1) throw new Error('The new location draft could not be loaded. Check the requests inbox before trying again.');
+          row = response[0];
+        }
       } else {
-        const row = {...suggestion, id: crypto.randomUUID(), status: 'pending', created_at: new Date().toISOString()};
+        row = {...suggestion, id: crypto.randomUUID(), status: 'pending', created_at: new Date().toISOString()};
         if (!save(storageKey, [row, ...read(storageKey, [])])) throw new Error('Storage unavailable');
       }
       form.reset();
       pin.reset();
       pinPanel.open = false;
-      $('suggestion-status').textContent = cloud ? 'Suggestion sent for review.' : 'Suggestion saved in this browser.';
+      if (adminCreation) {
+        suggestionDialog.close();
+        onPublish(row);
+        return;
+      }
+      $('suggestion-status').textContent = cloud
+        ? 'Suggestion sent for review. It will appear in search after an administrator publishes it.'
+        : 'Suggestion saved in this browser.';
     } catch {
       $('suggestion-status').textContent = 'Could not send the suggestion. Your entries are still here. Try again.';
     } finally {

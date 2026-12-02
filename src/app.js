@@ -176,11 +176,16 @@ mountGateQr();
 mountLandmarkEstimates();
 mountGoogleDirections(config);
 publishing = mountPublishLocation({account, rpc, cloud, read, save, getGraph: () => ({locations, paths}), show2D: renderMap, onPublished: async published => {
-  if (cloud) { await reloadLocations(); return; }
-  locations = [...locations.filter(place => place.id !== published.location.id), published.location];
-  paths = [...paths.filter(edge => edge.to !== published.location.id), published.path];
-  initializeLocations();
+  category='All places';savedOnly=false;$('search').value='';setTab('explore');
+  if (cloud) await reloadLocations();
+  else {
+    locations = [...locations.filter(place => place.id !== published.location.id), published.location];
+    paths = [...paths.filter(edge => edge.to !== published.location.id), published.path];
+    initializeLocations();
+  }
   refreshRoute();
+  const place=byId(cloud?published:published.location.id);
+  if(place){selectLocation(place.id);toast(`Published ${place.name}. Search for this name in the directory.`);}
 }});
 mountLocationRequests({account, api, cloud, read, save, getGraph: () => ({locations, paths}), onPublish: publishing.open});
 mountPathStatus({account, api, cloud, read, save, getGraph: () => ({locations, paths}), onSaved: (edge, patch) => {

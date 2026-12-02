@@ -4,7 +4,7 @@ export function mountPublishLocation({account, rpc, cloud, getGraph, read, save,
   const $ = id => document.getElementById(id);
   const dialog = $('publish-location-dialog');
   const status = $('publish-location-status');
-  let request, choosing = false;
+  let request, choosing = false, reopenRequests = false;
 
   function setPosition({map_x: x, map_y: y}) {
     $('publish-x').value = x;
@@ -19,8 +19,10 @@ export function mountPublishLocation({account, rpc, cloud, getGraph, read, save,
     $('publish-map-hint').hidden = true;
     if (!reopen || !account.state().admin) return;
     if (!$('admin-dialog').open) $('admin-dialog').showModal();
-    if (!$('requests-dialog').open) $('requests-dialog').showModal();
-    $('requests-refresh').click();
+    if (reopenRequests) {
+      if (!$('requests-dialog').open) $('requests-dialog').showModal();
+      $('requests-refresh').click();
+    }
     dialog.showModal();
   }
 
@@ -60,8 +62,8 @@ export function mountPublishLocation({account, rpc, cloud, getGraph, read, save,
       const anchor = getGraph().locations.find(place => place.id === $('publish-anchor').value);
       if (!category || !anchor || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1000 || y < 0 || y > 760) throw new Error('Choose a valid position, category and connection.');
       if (cloud) {
-        await rpc('publish_location_suggestion', {p_request: request.id, p_x: x, p_y: y, p_connect_to: anchor.id, p_category: category});
-        await onPublished();
+        const publishedId = await rpc('publish_location_suggestion', {p_request: request.id, p_x: x, p_y: y, p_connect_to: anchor.id, p_category: category});
+        await onPublished(publishedId);
       } else {
         const id = `suggested-${request.id}`;
         const location = {id, name: request.name, category, x, y, width: 20, height: 20, kind: 'location', floor: request.floor, description: request.details,
@@ -81,6 +83,7 @@ export function mountPublishLocation({account, rpc, cloud, getGraph, read, save,
   return {
     open(row) {
       request = row;
+      reopenRequests = $('requests-dialog').open;
       $('publish-location-form').reset();
       $('publish-location-name').textContent = row.name;
       status.textContent = '';

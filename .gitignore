@@ -8,3 +8,12 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+
+# Local setup notes and database administration files.
+/ACCOUNTS.md
+/BROWSER_TEST_REPORT.md
+/CONNECT_AND_TEST.md
+/DEPLOYMENT.md
+/supabase/
+/scripts/prepare-database.mjs
+/scripts/seed.mjs

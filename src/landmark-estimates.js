@@ -44,12 +44,18 @@ export function mountLandmarkEstimates() {
     const startValue=$('estimate-start-floor').value,endValue=$('estimate-end-floor').value;
     if(startValue===''||endValue==='') {
       $('estimate-result').textContent='Select the room floor at both ends for a floor-inclusive estimate.';
+      $('estimate-breakdown').textContent='';
       return;
     }
     try {
       const result=estimateAccess(a,b,Number(startValue),Number(endValue),$('estimate-connection').value,data.floorEstimateModel);
       $('estimate-result').textContent=`Assumption-based distance: ${result.min}–${result.max} m, including ${result.levels} floor level${result.levels===1?'':'s'} of stair travel.`;
-    } catch(error){$('estimate-result').textContent=error.message;}
+      const model=data.floorEstimateModel;
+      $('estimate-breakdown').textContent=result.min===0&&result.max===0?'Same landmark and floor. A different room may still require corridor travel.':
+        `Ground travel allowance: ${Math.round(result.horizontal*model.horizontalDetourMultiplier[0])}–${Math.round(result.horizontal*model.horizontalDetourMultiplier[1])} m. `+
+        `Stair travel: ${result.levels*model.stairPathMetresPerFloor[0]}–${result.levels*model.stairPathMetresPerFloor[1]} m. `+
+        `Corridor allowance: ${model.totalCorridorAllowanceMetres.join('–')} m. The total is rounded to 5 m.`;
+    } catch(error){$('estimate-result').textContent=error.message;$('estimate-breakdown').textContent='';}
   }
   $('distance-estimates-open').onclick=async()=>{
     $('distance-estimates-dialog').showModal();
@@ -69,6 +75,7 @@ export function mountLandmarkEstimates() {
     } catch {data=undefined;$('estimate-result').textContent='Could not load estimates. Close and reopen to retry.';}
   };
   $('distance-estimates-close').onclick=()=>$('distance-estimates-dialog').close();
+  $('route-estimates-open').onclick=()=>$('distance-estimates-open').onclick();
   for(const end of ['start','end']) {
     $(`estimate-${end}`).onchange=()=>{if(data){loadFloor(end);render();}};
     $(`estimate-${end}-floor`).oninput=render;

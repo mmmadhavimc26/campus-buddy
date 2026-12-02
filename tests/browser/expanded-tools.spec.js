@@ -73,3 +73,32 @@ test('publishing an approved suggestion makes it searchable and navigable', asyn
   await expect(page.locator('#route-result')).toContainText('New Help Desk');
   await expect(page.locator('.selected-route')).toBeVisible();
 });
+
+test('an administrator can add a location with a required pin without opening the visitor inbox',async({page})=>{
+  await signInAdmin(page);
+  await page.getByRole('button',{name:'Add location',exact:true}).click();
+  const form=page.getByRole('dialog',{name:'Add a location',exact:true});
+  await form.getByLabel('Place name').fill('Admin Help Desk');
+  await form.getByRole('button',{name:'Continue to publish'}).click();
+  await expect(form.getByRole('status')).toContainText('Place a pin');
+  await form.getByRole('button',{name:'Drop a pin on the campus map'}).press('Enter');
+  await form.getByRole('button',{name:'Continue to publish'}).click();
+  await expect(page.getByRole('dialog',{name:'Add suggested place to map'})).toBeVisible();
+  await expect(page.getByLabel('Map X')).toHaveValue('500');
+  await page.getByRole('button',{name:'Pick position on map'}).click();
+  const point=await page.locator('#campus-map').evaluate(map=>{
+    const p=new DOMPoint(410,530).matrixTransform(map.getScreenCTM());return {x:p.x,y:p.y};
+  });
+  await page.mouse.click(point.x,point.y);
+  await expect(page.getByRole('dialog',{name:'Missing-location requests'})).toBeHidden();
+  await expect(page.getByRole('dialog',{name:'Add suggested place to map'})).toBeVisible();
+  await page.getByLabel('Connect to',{exact:true}).selectOption('gate');
+  await page.getByRole('button',{name:'Publish place'}).click();
+  await expect(page.locator('#toast')).toContainText('Published Admin Help Desk');
+  await page.getByRole('button',{name:'Close location management'}).click();
+  await page.getByRole('searchbox').fill('Admin Help Desk');
+  await expect(page.locator('#directory')).toContainText('Admin Help Desk');
+  await page.reload();
+  await page.getByRole('searchbox').fill('Admin Help Desk');
+  await expect(page.locator('#directory')).toContainText('Admin Help Desk');
+});
