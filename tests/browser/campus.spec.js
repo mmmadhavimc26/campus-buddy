@@ -61,7 +61,8 @@ test('BFS directions, swapping endpoints and clearing the route work',async({pag
   await page.getByRole('button',{name:'Find route',exact:true}).click();
   await expect(page.locator('.selected-route')).toHaveCount(1);await expect(page.locator('.route-marker')).toHaveCount(2);
   await expect(page.locator('#route-result .route-steps')).toContainText('Library');await expect(page.locator('#route-result')).toContainText('Walking time unavailable');
-  await expect(page.locator('#algorithm')).toHaveCount(0);
+  await expect(page.getByLabel('Route method').locator('option')).toHaveCount(2);
+  await expect(page.getByLabel('Route method')).toHaveValue('bfs');
   await page.getByRole('button',{name:'Swap starting point and destination'}).click();
   await expect(page.locator('#start')).toHaveValue('library');await expect(page.locator('#destination')).toHaveValue('gate');
   await page.getByRole('button',{name:'Find route',exact:true}).click();await expect(page.locator('.route-steps li').first()).toHaveText('Library');

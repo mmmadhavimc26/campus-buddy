@@ -33,6 +33,14 @@ test('BFS minimizes edges while Dijkstra minimizes weighted distance',()=>{
   assert.deepEqual(findRoute(nodes,edges,a,b,'bfs').route,[a,b]);
   assert.equal(findRoute(nodes,edges,a,b,'dijkstra').distance,20);
 });
+
+test('Dijkstra agrees with independent all-pairs shortest distances for the full campus graph',()=>{
+  const ids=locations.map(n=>n.id),n=ids.length;
+  const costs=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?0:Infinity));
+  for(const p of paths){const a=ids.indexOf(p.from),b=ids.indexOf(p.to);costs[a][b]=costs[b][a]=Math.min(costs[a][b],p.distance);}
+  for(let k=0;k<n;k++)for(let i=0;i<n;i++)for(let j=0;j<n;j++)costs[i][j]=Math.min(costs[i][j],costs[i][k]+costs[k][j]);
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++)assert.equal(findRoute(locations,paths,ids[i],ids[j],'dijkstra').distance,costs[i][j]);
+});
 test('same location, disconnected graph and invalid input',()=>{
   assert.equal(findRoute(locations,paths,'gate','gate').distance,0);
   assert.deepEqual(findRoute(locations,[],'gate','main').route,[]);

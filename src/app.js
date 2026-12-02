@@ -110,8 +110,16 @@ function refreshRoute() {
 }
 $('route-form').onsubmit = event => {
   event.preventDefault();
-  try { showRoute(findRoute(locations, usablePaths(), $('start').value, $('destination').value, 'bfs')); }
+  const method=$('route-method').value==='dijkstra'?'dijkstra':'bfs';
+  try { showRoute(findRoute(locations, usablePaths(), $('start').value, $('destination').value, method),method,method==='dijkstra'?'Dijkstra':'BFS'); }
   catch (error) { toast(error.message); }
+};
+$('route-method').onchange=()=>{
+  const method=$('route-method').value==='dijkstra'?'dijkstra':'bfs';
+  $('route-method-note').textContent=method==='dijkstra'
+    ? 'Uses the stored path lengths. Paths that have not been measured still use map estimates.'
+    : 'Finds a route with the fewest path connections.';
+  if(activeTrip){activeTrip.algorithm=method;activeTrip.name=method==='dijkstra'?'Dijkstra':'BFS';refreshRoute();}
 };
 $('step-free-only').onchange = refreshRoute;
 $('zoom-in').onclick=()=>zoom(.8);$('zoom-out').onclick=()=>zoom(1.25);$('zoom-reset').onclick=()=>{view={x:0,y:0,w:1000,h:760};applyView();};

@@ -28,13 +28,13 @@ export function mountLandmarkEstimates() {
     const p=point($(`estimate-${end}`).value);
     $(`estimate-${end}-floor`).value=p.floor===null?'':String(p.floor);
     $(`estimate-${end}-note`).textContent=p.floor===null
-      ? 'Room floor unknown. Enter it below to include stairs.'
-      : `Documented floor: ${p.floor===0?'ground':p.floor}. Change it if visiting a different room.`;
+      ? 'Which floor is the room on? Enter it below.'
+      : `Listed on ${p.floor===0?'the ground floor':`floor ${p.floor}`}. Change this if your room is elsewhere.`;
   }
   function render() {
     if(!data)return;
     const a=point($('estimate-start').value),b=point($('estimate-end').value);
-    $('estimate-horizontal').textContent=`Published pin separation: about ${Math.round(pinDistance(a,b)/5)*5} m in a straight line.`;
+    $('estimate-horizontal').textContent=`The map pins are about ${Math.round(pinDistance(a,b)/5)*5} m apart in a straight line.`;
     const sources=$('estimate-sources');
     sources.replaceChildren();
     for(const [label,href] of [[`${a.name} pin`,a.source],[`${b.name} pin`,b.source],['Start floor source',a.floorSource],['Destination floor source',b.floorSource]]) {
@@ -43,24 +43,24 @@ export function mountLandmarkEstimates() {
     }
     const startValue=$('estimate-start-floor').value,endValue=$('estimate-end-floor').value;
     if(startValue===''||endValue==='') {
-      $('estimate-result').textContent='Select the room floor at both ends for a floor-inclusive estimate.';
+      $('estimate-result').textContent='Enter both room floors to include the stairs.';
       $('estimate-breakdown').textContent='';
       return;
     }
     try {
       const result=estimateAccess(a,b,Number(startValue),Number(endValue),$('estimate-connection').value,data.floorEstimateModel);
-      $('estimate-result').textContent=`Assumption-based distance: ${result.min}–${result.max} m, including ${result.levels} floor level${result.levels===1?'':'s'} of stair travel.`;
+      $('estimate-result').textContent=`About ${result.min}–${result.max} m${result.levels?`, including ${result.levels} floor${result.levels===1?'':'s'} of stairs.`:'. No stairs included.'}`;
       const model=data.floorEstimateModel;
-      $('estimate-breakdown').textContent=result.min===0&&result.max===0?'Same landmark and floor. A different room may still require corridor travel.':
-        `Ground travel allowance: ${Math.round(result.horizontal*model.horizontalDetourMultiplier[0])}–${Math.round(result.horizontal*model.horizontalDetourMultiplier[1])} m. `+
-        `Stair travel: ${result.levels*model.stairPathMetresPerFloor[0]}–${result.levels*model.stairPathMetresPerFloor[1]} m. `+
-        `Corridor allowance: ${model.totalCorridorAllowanceMetres.join('–')} m. The total is rounded to 5 m.`;
+      $('estimate-breakdown').textContent=result.min===0&&result.max===0?'Same place and floor. You may still need to walk along a corridor to reach another room.':
+        `On the ground: ${Math.round(result.horizontal*model.horizontalDetourMultiplier[0])}–${Math.round(result.horizontal*model.horizontalDetourMultiplier[1])} m. `+
+        `Stairs: ${result.levels*model.stairPathMetresPerFloor[0]}–${result.levels*model.stairPathMetresPerFloor[1]} m. `+
+        `Corridors: ${model.totalCorridorAllowanceMetres.join('–')} m. These parts are estimates too.`;
     } catch(error){$('estimate-result').textContent=error.message;$('estimate-breakdown').textContent='';}
   }
   $('distance-estimates-open').onclick=async()=>{
     $('distance-estimates-dialog').showModal();
     if(data){render();return;}
-    $('estimate-result').textContent='Loading landmark references…';
+    $('estimate-result').textContent='Loading places…';
     try {
       const response=await fetch('reference-data/landmark-distance-estimates.json');
       if(!response.ok)throw new Error();

@@ -4,6 +4,8 @@ VJTI campus map, location directory and campus routes.
 
 Features include search, category filters, building details, saved places, gate QR codes, location suggestions, administrator publishing, walkway closures, and floor-aware distance estimates. Supabase handles accounts and shared data. Google sign-in classifies verified @mc.vjti.ac.in emails as Student and other emails as Visitor. Administrator access is assigned separately.
 
+Directions offer BFS for the fewest path connections and Dijkstra for the lowest total stored path length. Both exclude closed paths and support the verified step-free filter. Unmeasured path weights remain estimates, so Dijkstra does not guarantee the shortest real-world walk until the graph lengths and connections are checked.
+
 ## Run locally
 
 Use Node.js 24. Copy .env.example to .env and enter the project URL and publishable key for an existing, configured Supabase database. Leave both empty for local demo mode.
