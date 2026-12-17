@@ -1,3 +1,28 @@
+.campus-tools {display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px}
+.campus-tools .estimate-button:hover,.extension .dialog-actions button:hover {background:#d7e6ed}
+.extension {line-height:1.5}
+.extension .dialog-actions {margin:12px 0;gap:8px}
+.extension .dialog-actions button,.extension select {background:#eef3f6;color:#29475c;border-radius:4px;padding:8px;border:1px solid #bcced4}
+#model-dialog {width:min(1000px,96vw)}
+#scene,#trail {display:block;width:100%;background:#edf3f5;border-radius:8px;max-height:52vh}
+#scene {touch-action:none;cursor:grab}
+#scene g {cursor:pointer}
+#scene g:hover polygon,#scene g:focus polygon {fill:#e7bb65}
+#model-dialog .field {display:inline-block;width:47%;margin:4px 1%}
+#model-dialog input {padding:0}
+#comparison {display:grid;gap:10px}
+#comparison article {border-left:4px solid #406974}
+#compare-route {margin-top:10px;text-decoration:underline}
+#new-post {background:#f1f5f6;padding:14px;border-radius:6px}
+#new-post summary {cursor:pointer;font-weight:bold}
+#lost-status {color:#29475c}
+@media(max-width:540px){.campus-tools {display:grid;grid-template-columns:1fr 1fr}.extension {padding:14px}}
+.walk-links:not(:empty) {display:grid;gap:5px;margin-top:10px;font-size:12px}
+.walk-links a,.walk-links button {color:var(--accent);padding:7px;text-align:center;border-radius:4px;background:#edf4f6;font-weight:600}
+.walk-links small,#origin-hint,#fix-share-status {font-size:11px;line-height:1.5;color:#515d65}
+.walk-links input,#fix-share-status input {width:100%;min-width:0}
+#shortest {display:block;margin:6px auto}
+#suggest-start {margin:4px 0}
 :root {
   font-family: Tahoma, Arial, sans-serif;
   font-size: 14px;
@@ -160,6 +185,9 @@ dialog::backdrop { background: #20252b66; }
 .location-description,.location-hours { font-size: 12px; line-height: 1.6; }
 @media(max-width:720px) { .header-right { flex-wrap: wrap; gap: 12px; } .account-label { max-width: 120px; font-size: 11px; } .admin-grid { grid-template-columns: 1fr; } }
 .gate-qr-image img { display: block; width: min(100%, 270px); height: auto; margin: 1rem auto; }
+#admin-mfa-qr img { display: block; width: min(100%, 240px); height: auto; margin: 0 auto; }
+#admin-mfa-key { overflow-wrap: anywhere; }
+#admin-mfa-form { margin-top: 1rem; }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; }
 .requests-list { display: grid; gap: .75rem; }
 .request-card { border: 1px solid var(--line); border-radius: 8px; padding: .8rem; overflow-wrap: anywhere; }

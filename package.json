@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "audit:data": "node scripts/audit-data.mjs",
     "check:connections": "node --env-file-if-exists=.env scripts/check-connections.mjs",
+    "demo": "node scripts/demo.mjs",
     "dev": "node --env-file-if-exists=.env scripts/serve.mjs",
     "build": "node --env-file-if-exists=.env scripts/build.mjs",
     "start": "node --env-file-if-exists=.env scripts/serve.mjs",

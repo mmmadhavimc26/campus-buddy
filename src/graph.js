@@ -1,3 +1,7 @@
+export function eligiblePaths(paths, stepFreeOnly = false) {
+  return paths.filter(edge => edge.is_closed !== true && (!stepFreeOnly || edge.step_free === true));
+}
+
 // The map treats each connection as bidirectional. Reconcile older reversed rows.
 export function routingPaths(paths) {
   const connections = new Map();
@@ -13,10 +17,12 @@ export function validateGraph(locations, paths) {
   if (!Array.isArray(locations) || !locations.length || !Array.isArray(paths)) throw new Error('Invalid campus dataset.');
   const ids = new Set();
   for (const n of locations) {
-    if (!n.id || ids.has(n.id) || typeof n.name !== 'string' || typeof n.category !== 'string' || typeof n.description !== 'string' || !Array.isArray(n.facilities) || !Array.isArray(n.aliases) || ![n.x,n.y,n.width,n.height].every(Number.isFinite) || n.width <= 0 || n.height <= 0 || n.x < 0 || n.x > 1000 || n.y < 0 || n.y > 760) throw new Error('Invalid campus location.');
+    if (typeof n.id !== 'string' || !n.id || ids.has(n.id) || typeof n.name !== 'string' || typeof n.category !== 'string' || typeof n.description !== 'string' || !Array.isArray(n.facilities) || !Array.isArray(n.aliases) || ![...n.aliases,...n.facilities].every(value => typeof value === 'string') || ![n.x,n.y,n.width,n.height].every(Number.isFinite) || n.width <= 0 || n.height <= 0 || n.x < 0 || n.x > 1000 || n.y < 0 || n.y > 760) throw new Error('Invalid campus location.');
     ids.add(n.id);
   }
+  if (!locations.some(n => n.kind !== 'junction')) throw new Error('No selectable campus locations.');
   for (const e of paths) {
+    if ([e.is_closed,e.step_free,e.distance_verified].some(flag => flag != null && typeof flag !== 'boolean')) throw new Error('Invalid walkway status.');
     if (!ids.has(e.from) || !ids.has(e.to) || !Number.isFinite(e.distance) || e.distance <= 0) throw new Error('Invalid campus connection.');
     if(e.points!==undefined&&e.points!==null){
       if(!Array.isArray(e.points)||e.points.length<2||!e.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw new Error('Invalid walkway geometry.');
@@ -28,7 +34,7 @@ export function validateGraph(locations, paths) {
 export function findRoute(locations, paths, start, end, algorithm='dijkstra') {
   validateGraph(locations, paths);
   const graph = new Map(locations.map(n=>[n.id,[]]));
-  for (const p of routingPaths(paths)) { graph.get(p.from).push({id:p.to,distance:p.distance,verified:p.distance_verified===true}); graph.get(p.to).push({id:p.from,distance:p.distance,verified:p.distance_verified===true}); }
+  for (const p of routingPaths(eligiblePaths(paths))) { graph.get(p.from).push({id:p.to,distance:p.distance,verified:p.distance_verified===true}); graph.get(p.to).push({id:p.from,distance:p.distance,verified:p.distance_verified===true}); }
   if (!graph.has(start) || !graph.has(end)) throw new Error('Select valid campus locations.');
   if (!['bfs','dfs','dijkstra'].includes(algorithm)) throw new Error('Unknown algorithm.');
   const frontier=[start], discovered=new Set([start]), visited=[], parent=new Map(), cost=new Map([[start,0]]);

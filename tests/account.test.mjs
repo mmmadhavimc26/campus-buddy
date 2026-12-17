@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAccountClient} from '../src/account.js';
 import {locationChanges} from '../src/location-editor.js';
+import {testAccessToken} from './auth-fixtures.mjs';
 const memory=()=>{const values=new Map();return {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};};
 const reply=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json'}});
 const config={supabaseUrl:'https://campus.supabase.co',supabaseKey:'sb_publishable_example'};
@@ -53,9 +54,26 @@ test('real account role comes from protected membership, not user metadata',asyn
 });
 test('real administrator membership is rechecked before editing',async()=>{
   let granted=true;
-  const fetcher=async(url)=>url.includes('grant_type=password')?reply({access_token:'token',refresh_token:'refresh',expires_in:3600,user:{id:'admin-1'}}):reply(granted?[{user_id:'admin-1'}]:[]);
+  const fetcher=async(url)=>url.includes('grant_type=password')?reply({access_token:testAccessToken(),refresh_token:'refresh',expires_in:3600,user:{id:'admin-1'}}):reply(granted?[{user_id:'admin-1'}]:[]);
   const client=createAccountClient(config,{fetcher,storage:memory()});await client.signIn('admin@example.com','password');await client.requireAdmin();
   granted=false;await assert.rejects(client.requireAdmin());assert.equal(client.state().admin,false);
+});
+
+test('a connected admin needs a TOTP-verified session, and visitors cannot start admin MFA',async()=>{
+  for (const [member,accessToken] of [[true,testAccessToken('aal1','password')],[true,testAccessToken('aal2','mfa/phone')],[false,testAccessToken()]]) {
+    const user={id:'account-1'};
+    const client=createAccountClient(config,{storage:memory(),fetcher:async url=>{
+      if(url.includes('grant_type=password'))return reply({user,access_token:accessToken,refresh_token:'refresh',expires_in:3600});
+      if(url.includes('admin_users'))return reply(member?[{user_id:user.id}]:[]);
+      if(url.endsWith('/rpc/current_account_type'))return reply('visitor');
+      assert.fail('Unexpected authentication request: '+url);
+    }});
+    await client.signIn('person@example.test','test-password');
+    assert.equal(client.state().admin,false);
+    assert.equal(client.state().adminMfaRequired,member);
+    await assert.rejects(client.requireAdmin(),member?/authenticator/:/Administrator access/);
+    if (!member) await assert.rejects(client.beginAdminMfa(),/Administrator access/);
+  }
 });
 
 test('registration sends credentials only to Supabase and never assigns roles or stores a password', async () => {
@@ -99,4 +117,21 @@ test('location editor accepts only editable fields and validates names and lists
   assert.equal(result.name,'Updated library');assert.deepEqual(result.aliases,['CCF','Books']);assert.ok(!('x' in result));assert.ok(!('kind' in result));
   assert.throws(()=>locationChanges({name:' ',category:'Library'}));
   assert.throws(()=>locationChanges({name:'Library',category:'Library',aliases:'x'.repeat(121)}));
+});
+
+test('permission lookup failure removes privileged UI state and supports retry',async()=>{
+  const states=[];
+  let offline=false;
+  const client=createAccountClient(config,{storage:memory(),onChange:state=>states.push(state),fetcher:async url=>{
+    if(offline)throw new Error('offline');
+    if(url.includes('grant_type=password'))return reply({access_token:testAccessToken(),refresh_token:'r',expires_in:3600,user:{id:'a'}});
+    return reply([{user_id:'a'}]);
+  }});
+  await client.signIn('admin@example.test','test');
+  offline=true;
+  await assert.rejects(client.requireAdmin(),/verify administrator/);
+  assert.equal(states.at(-1).admin,false);
+  offline=false;
+  await client.requireAdmin();
+  assert.equal(states.at(-1).admin,true);
 });

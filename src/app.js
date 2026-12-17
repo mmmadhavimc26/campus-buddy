@@ -1,14 +1,17 @@
 import {locations as demoLocations, paths as demoPaths, layoutVersion} from './data.js';
 import {renderCampusMap} from './campus-map.js';
-import {findRoute, validateGraph} from './graph.js';
+import {eligiblePaths, findRoute, validateGraph} from './graph.js';
 import {distancePresentation} from './distance.js';
 import {createAccountClient} from './account.js';
 import {mountAccountUI} from './account-ui.js';
 import {locationChanges} from './location-editor.js';
+import {mountFeedbackInbox} from './feedback-inbox.js';
+import {mountTools} from './tools.js';
 import {mountGateQr} from './gate-qr.js';
 import {mountLocationRequests} from './location-requests.js';
 import {mountPathStatus} from './path-status.js';
 import {mountPublishLocation} from './publish-location.js';
+import {mountWalking} from './walking.js';
 import {mountGoogleDirections} from './google-directions.js';
 import {mountSignup} from './signup.js';
 import {mountGoogleLogin} from './google-login.js';
@@ -34,13 +37,12 @@ async function api(table,options={}){
 }
 function rpc(name, payload) { return api(`rpc/${name}`, {method: 'POST', body: JSON.stringify(payload)}); }
 function usablePaths() {
-  const stepFreeOnly = $('step-free-only').checked;
-  return paths.filter(path => path.is_closed !== true && (!stepFreeOnly || path.step_free === true));
+  return eligiblePaths(paths, $('step-free-only').checked);
 }
 const byId=id=>locations.find(n=>n.id===id);
 function renderDirectory(){
   const filtered=matchedPlaces();
-  $('location-count').textContent=`${filtered.length} places`;
+  $('location-count').textContent=`${filtered.length} ${filtered.length===1?'place':'places'}`;
   $('directory').innerHTML=filtered.length?filtered.map(n=>`<button class="location ${selected===n.id?'selected':''}" data-location="${esc(n.id)}"><span><span class="location-name">${esc(n.name)}</span><span class="location-category">${esc(n.category)}</span></span><span class="location-arrow">${favorites.includes(n.id)?'Saved':''}</span></button>`).join(''):'<p class="empty">No places found. Try another search or filter.</p>';
   $('list-title').textContent=savedOnly?'Saved places':'Places';
   $('saved-toggle').textContent=savedOnly?'Show all':'Saved places';
@@ -50,12 +52,20 @@ function renderCategories(){
   $('categories').innerHTML=['All places',...new Set(visiblePlaces().map(n=>n.category))].map(c=>`<button class="chip ${c===category?'active':''}" aria-pressed="${c===category}" data-category="${esc(c)}">${esc(c)}</button>`).join('');
 }
 function initializeLocations(){
-  validateGraph(locations,paths); renderCategories();renderDirectory();renderMap();
+  validateGraph(locations,paths);
+  if (!visiblePlaces().some(n=>n.category===category)) category='All places';
+  renderCategories();
+  renderDirectory();
+  if (activeTrip) refreshRoute();
+  else renderMap();
+  const reportTarget=$('feedback-location').value;
   const previousStart=$('start').value,previousEnd=$('destination').value;
   const options=visiblePlaces().map(n=>`<option value="${esc(n.id)}">${esc(n.name)}</option>`).join('');
   $('start').innerHTML=options;$('destination').innerHTML=options;$('feedback-location').innerHTML='<option value="">General campus feedback</option>'+options;
-  $('start').value=byId(previousStart)?previousStart:(byId('gate')?'gate':locations[0].id);
+  if(reportTarget && byId(reportTarget)) $('feedback-location').value=reportTarget;
+  $('start').value=byId(previousStart)?previousStart:(byId('gate')?'gate':visiblePlaces()[0].id);
   $('destination').value=byId(previousEnd)?previousEnd:(byId('library')?'library':visiblePlaces().at(-1).id);
+  walking.refresh();
 }
 let view={x:0,y:0,w:1000,h:760};
 function applyView(){$('campus-map').setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);}
@@ -63,19 +73,30 @@ function zoom(factor){const w=Math.max(350,Math.min(1200,view.w*factor));const h
 function visiblePlaces(){return locations.filter(n=>n.kind!=='junction');}
 function matchedPlaces(){const query=$('search').value.trim().toLowerCase();return visiblePlaces().filter(n=>(category==='All places'||n.category===category)&&(!savedOnly||favorites.includes(n.id))&&[n.name,n.category,...n.aliases].some(s=>s.toLowerCase().includes(query)));}
 function renderMap(){
-  $('campus-map').innerHTML=renderCampusMap({locations,paths,route,selected,visibleIds:new Set(matchedPlaces().map(n=>n.id))});
+  $('campus-map').innerHTML=renderCampusMap({locations,paths,route,stepFreeOnly:$('step-free-only').checked,selected,visibleIds:new Set(matchedPlaces().map(n=>n.id))});
   applyView();
 }
 
 function selectLocation(id){
   const n=byId(id);if(!n)return;selected=id;recent=[id,...recent.filter(x=>x!==id)].slice(0,5);save(personalKey('recent'),recent);renderDirectory();renderMap();
+  renderDetails(n);
+}
+function renderDetails(n){
+  const id=n.id;
   const openPaths = usablePaths();
-  const nearby=locations.filter(x=>x.id!==id&&['Library','Food & facilities'].includes(x.category)).map(x=>({n:x,result:findRoute(locations,openPaths,id,x.id,'bfs')})).filter(x=>x.result.route.length).sort((a,b)=>a.result.distance-b.result.distance).slice(0,3);
+  const nearby=locations.filter(x=>x.id!==id&&['Library','Food & facilities'].includes(x.category)).map(x=>({n:x,result:findRoute(locations,openPaths,id,x.id,'dijkstra')})).filter(x=>x.result.route.length).sort((a,b)=>a.result.distance-b.result.distance).slice(0,3);
   $('building-card').hidden=false;
-  $('building-card').innerHTML=`<button class="close-card" id="close-card" aria-label="Close building details">×</button><span class="badge">${esc(n.category)} · Building ${esc(n.reference_no??n.building_id??'')}</span><h2>${esc(n.name)}</h2><p class="floor-info">${esc(n.floor??'')}${n.room?` · ${esc(n.room)}`:''}</p>${n.description&&!n.description.startsWith('Shown at marker')?`<p class="location-description">${esc(n.description)}</p>`:''}${n.opening_hours?`<p class="location-hours">Hours: ${esc(n.opening_hours)}</p>`:''}${visiblePlaces().filter(other=>other.id!==id&&other.building_id===n.building_id).length?`<div class="shared-building">Also in building ${esc(n.building_id)}${visiblePlaces().filter(other=>other.id!==id&&other.building_id===n.building_id).map(other=>`<button data-location="${esc(other.id)}">${esc(other.name)} <small>${esc(other.floor??'')}</small></button>`).join('')}</div>`:''}<div class="facilities">${n.facilities.map(f=>`<span>${esc(f)}</span>`).join('')}</div><div class="card-actions"><button id="favorite">${favorites.includes(id)?'Remove from saved':'Save place'}</button><button class="go" id="navigate">Directions</button></div><div class="nearby">Nearby${nearby.map(({n,result})=>`<button data-location="${esc(n.id)}">${esc(n.name)} <span style="float:right">${result.distanceVerified?`${result.distance} m`:''}</span></button>`).join('')}</div>`;
+  $('building-card').innerHTML=`<button class="close-card" id="close-card" aria-label="Close building details">×</button><span class="badge">${esc(n.category)} · Building ${esc(n.reference_no??n.building_id??'')}</span><h2>${esc(n.name)}</h2><p class="floor-info">${esc(n.floor??'')}${n.room?` · ${esc(n.room)}`:''}</p>${n.description&&!n.description.startsWith('Shown at marker')?`<p class="location-description">${esc(n.description)}</p>`:''}${n.opening_hours?`<p class="location-hours">Hours: ${esc(n.opening_hours)}</p>`:''}${visiblePlaces().filter(other=>other.id!==id&&other.building_id===n.building_id).length?`<div class="shared-building">Also in building ${esc(n.building_id)}${visiblePlaces().filter(other=>other.id!==id&&other.building_id===n.building_id).map(other=>`<button data-location="${esc(other.id)}">${esc(other.name)} <small>${esc(other.floor??'')}</small></button>`).join('')}</div>`:''}<div class="facilities">${n.facilities.map(f=>`<span>${esc(f)}</span>`).join('')}</div><div class="card-actions"><button id="favorite">${favorites.includes(id)?'Remove from saved':'Save place'}</button><button class="go" id="navigate">Directions</button></div><div class="walk-links" id="place-links" data-id="${esc(id)}"></div><div class="nearby">Nearby facilities (estimated)${nearby.map(({n,result})=>`<button data-location="${esc(n.id)}">${esc(n.name)} <span style="float:right">${result.distanceVerified?`${result.distance} m`:''}</span></button>`).join('')}</div>`;
   $('close-card').onclick=()=>{$('building-card').hidden=true;selected=null;renderMap();renderDirectory();};
   $('favorite').onclick=()=>{favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];save(personalKey('favorites'),favorites);selectLocation(id);};
-  $('navigate').onclick=()=>{$('destination').value=id;setTab('route');$('building-card').hidden=true;$('start').focus();};
+  walking.links($('place-links'),id);
+  $('navigate').onclick=()=>{
+    $('destination').value=id;
+    clearRoute();
+    setTab('route');
+    shortest();
+    $('start').focus();
+  };
 }
 function setTab(tab){const explore=tab==='explore';$('explore-panel').hidden=!explore;$('route-panel').hidden=explore;$('explore-tab').setAttribute('aria-selected',String(explore));$('route-tab').setAttribute('aria-selected',String(!explore));}
 document.addEventListener('click',e=>{const location=e.target.closest('[data-location]');if(location)selectLocation(location.dataset.location);const chip=e.target.closest('[data-category]');if(chip){category=chip.dataset.category;renderCategories();renderDirectory();renderMap();}});
@@ -83,7 +104,22 @@ $('campus-map').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')
 $('search').oninput=()=>{renderDirectory();renderMap();};
 $('saved-toggle').onclick=()=>{savedOnly=!savedOnly;renderDirectory();renderMap();};
 $('explore-tab').onclick=()=>setTab('explore');$('route-tab').onclick=()=>setTab('route');
-$('swap').onclick=()=>{const value=$('start').value;$('start').value=$('destination').value;$('destination').value=value;};
+$('swap').onclick=()=>{const value=$('start').value;$('start').value=$('destination').value;$('destination').value=value;clearRoute();};
+function shortest(){
+  $('route-method').value='dijkstra';
+  $('route-method').onchange();
+  $('route-form').requestSubmit();
+}
+$('shortest').onclick=shortest;
+function clearRoute(){
+  walking.cancel();
+  walking.refresh();
+  activeTrip=undefined;
+  route=[];
+  renderMap();
+  $('route-result').innerHTML='';
+}
+$('start').onchange=$('destination').onchange=clearRoute;
 let activeTrip;
 function showRoute(result, algorithm = 'bfs', name = '', refresh = false) {
   if (!refresh) {
@@ -98,30 +134,32 @@ function showRoute(result, algorithm = 'bfs', name = '', refresh = false) {
   if (name && route.length) $('route-result').innerHTML = `<p class="muted">${esc(name)} route</p>${$('route-result').innerHTML}`;
   if (!route.length && $('step-free-only').checked) $('route-result').innerHTML = '<p class="empty">No connected route with verified step-free paths was found.</p>';
   if (!route.length) $('route-result').innerHTML += '<button class="text-button" id="clear-route">Clear route</button>';
-  $('clear-route').onclick=()=>{activeTrip=undefined;route=[];renderMap();$('route-result').innerHTML='';};
+  $('clear-route').onclick=clearRoute;
 }
 function refreshRoute() {
   if (!activeTrip) return;
   const {start, destination, algorithm, name} = activeTrip;
   if (!byId(start) || !byId(destination)) { activeTrip=undefined; route=[]; renderMap(); $('route-result').textContent='One of these locations is no longer available.'; return; }
-  const allowed = usablePaths();
-  const weights = allowed;
+  const weights = usablePaths();
   showRoute(findRoute(locations, weights, start, destination, algorithm), algorithm, name, true);
 }
 $('route-form').onsubmit = event => {
   event.preventDefault();
-  const method=$('route-method').value==='dijkstra'?'dijkstra':'bfs';
-  try { showRoute(findRoute(locations, usablePaths(), $('start').value, $('destination').value, method),method,method==='dijkstra'?'Dijkstra':'BFS'); }
+  const method=$('route-method').value || 'bfs';
+  try { showRoute(findRoute(locations, usablePaths(), $('start').value, $('destination').value, method),method,method==='dijkstra'?'Dijkstra':method.toUpperCase()); }
   catch (error) { toast(error.message); }
 };
 $('route-method').onchange=()=>{
-  const method=$('route-method').value==='dijkstra'?'dijkstra':'bfs';
+  const method=$('route-method').value || 'bfs';
   $('route-method-note').textContent=method==='dijkstra'
     ? 'Uses the stored path lengths. Paths that have not been measured still use map estimates.'
-    : 'Finds a route with the fewest path connections.';
-  if(activeTrip){activeTrip.algorithm=method;activeTrip.name=method==='dijkstra'?'Dijkstra':'BFS';refreshRoute();}
+    : method==='dfs'?'Explores one branch at a time. The result may be longer.':'Finds a route with the fewest path connections.';
+  if(activeTrip){activeTrip.algorithm=method;activeTrip.name=method==='dijkstra'?'Dijkstra':method.toUpperCase();refreshRoute();}
 };
-$('step-free-only').onchange = refreshRoute;
+$('step-free-only').onchange = () => {
+  refreshRoute();
+  if(selected && !$('building-card').hidden) renderDetails(byId(selected));
+};
 $('zoom-in').onclick=()=>zoom(.8);$('zoom-out').onclick=()=>zoom(1.25);$('zoom-reset').onclick=()=>{view={x:0,y:0,w:1000,h:760};applyView();};
 let drag=null;
 $('map-viewport').addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('[data-location]')||!$('publish-map-hint').hidden)return;drag={x:e.clientX,y:e.clientY,view:{...view}};$('map-viewport').setPointerCapture(e.pointerId);});
@@ -130,28 +168,66 @@ $('map-viewport').addEventListener('pointerup',()=>drag=null);$('map-viewport').
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!$('feedback-dialog').open){e.preventDefault();setTab('explore');$('search').focus();}});
 $('feedback-open').onclick=()=>{$('feedback-mode').textContent=cloud?'Your report will be sent to the administrator.':'Reports are saved on this device only.';$('feedback-result').textContent='';$('feedback-dialog').showModal();};
 $('feedback-close').onclick=()=>$('feedback-dialog').close();
-$('feedback-form').onsubmit=async e=>{e.preventDefault();const message=$('feedback-message').value.trim();if(message.length<10){$('feedback-result').textContent='Please enter at least 10 characters.';return;}const item={location_id:$('feedback-location').value||null,message};$('feedback-submit').disabled=true;try{if(cloud){await api('feedback',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(item)});$('feedback-result').textContent='Report sent.';}else{let items=read('vjti-feedback',[]);if(!Array.isArray(items))items=[];if(!save('vjti-feedback',[...items,{...item,created_at:new Date().toISOString()}]))throw new Error('Feedback could not be saved. Browser storage is unavailable.');$('feedback-result').textContent='Saved on this device. Not sent to an administrator.';}$('feedback-message').value='';}catch{$('feedback-result').textContent='Unable to save feedback. Please try again. Your message is still here.';}finally{$('feedback-submit').disabled=false;}};
+$('feedback-form').onsubmit=async e=>{e.preventDefault();if($('feedback-submit').disabled)return;const message=$('feedback-message').value.trim();if(message.length<10){$('feedback-result').textContent='Please enter at least 10 characters.';return;}const item={location_id:$('feedback-location').value||null,message};$('feedback-submit').disabled=true;try{if(cloud){await api('feedback',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(item)});$('feedback-result').textContent='Report sent.';}else{let items=read('vjti-feedback',[]);if(!Array.isArray(items))items=[];if(!save('vjti-feedback',[...items,{...item,created_at:new Date().toISOString()}]))throw new Error('Feedback could not be saved. Browser storage is unavailable.');$('feedback-result').textContent='Saved on this device. Not sent to an administrator.';}$('feedback-message').value='';}catch{$('feedback-result').textContent='Unable to save feedback. Please try again. Your message is still here.';}finally{$('feedback-submit').disabled=false;}};
 $('about-open').onclick=()=>$('about-dialog').showModal();
 $('about-close').onclick=()=>$('about-dialog').close();
 function renderAccount(state){
-  $('login-open').hidden=Boolean(state.user);$('logout').hidden=!state.user;$('admin-open').hidden=!state.admin;
+  $('login-open').hidden=Boolean(state.user);$('logout').hidden=!state.user;
+  $('admin-open').hidden=!state.admin&&!state.adminMfaRequired;
+  $('admin-open').textContent=state.adminMfaRequired?'Verify administrator':'Manage locations';
   $('account-label').textContent=state.user?(state.demo?'Demo '+(state.admin?'admin':'student'):state.user.email):'';
   $('account-type').hidden=!state.user||state.demo||(!state.admin&&!state.accountType);
   $('account-type').textContent=state.admin?'Administrator':state.accountType==='student'?'Student':state.accountType==='visitor'?'Visitor':'';
+  if(!state.admin&&!state.adminMfaRequired&&$('admin-mfa-dialog').open)$('admin-mfa-dialog').close();
+  if(!state.admin&&$('suggestion-dialog').open && $('admin-dialog').open)$('suggestion-dialog').close();
   if(!state.admin&&$('admin-dialog').open)$('admin-dialog').close();
+  if(!state.admin&&$('reports-dialog').open)$('reports-dialog').close();
   if(!state.admin&&$('requests-dialog').open)$('requests-dialog').close();
   if(!state.admin&&$('path-status-dialog').open)$('path-status-dialog').close();
   publishing?.accountChanged();
+  if($('lost-dialog').open && (!state.user || accountId!==state.user.id || (!state.admin && $('lost-dialog').dataset.admin==='true'))) $('lost-dialog').close();
   const identity=state.user?.id??'guest';
-  if(identity!==accountId){accountId=identity;favorites=read(personalKey('favorites'),identity==='guest'?read('vjti-favorites',[]):[]);recent=read(personalKey('recent'),identity==='guest'?read('vjti-recent',[]):[]);if(!Array.isArray(favorites))favorites=[];if(!Array.isArray(recent))recent=[];renderDirectory();renderMap();}
+  if(identity!==accountId){
+    accountId=identity;
+    favorites=read(personalKey('favorites'),identity==='guest'?read('vjti-favorites',[]):[]);
+    recent=read(personalKey('recent'),identity==='guest'?read('vjti-recent',[]):[]);
+    if(!Array.isArray(favorites))favorites=[];
+    if(!Array.isArray(recent))recent=[];
+    renderDirectory();
+    renderMap();
+    // Refresh the save button without adding the previous user's selection to history.
+    if(selected && !$('building-card').hidden)renderDetails(byId(selected));
+  }
+}
+let revision=0;
+function mapUnavailable(){
+  $('data-status').textContent=cloudReady ? 'Database unavailable. Showing the last loaded map.' : 'Database unavailable. Using local map data.';
+  $('map-warning').hidden=false;
+  $('map-warning').textContent=$('data-status').textContent+' Walkway closures may be out of date.';
 }
 async function reloadLocations(){
-  const [nodes,edges]=await Promise.all([api('locations?select=*'),api('paths?select=*')]);
-  validateGraph(nodes,edges);if(nodes.some(n=>n.layout_version!==layoutVersion))throw new Error('Database layout is out of date.');
-  locations=nodes;paths=edges;cloudReady=true;initializeLocations();
-  refreshRoute();
-  if(selected&&byId(selected))selectLocation(selected);
-  $('data-status').textContent='Connected to the campus database.';
+  const request=++revision;
+  try {
+    const [nodes,edges]=await Promise.all([api('locations?select=*'),api('paths?select=*')]);
+    if(request!==revision)throw new Error('A newer map refresh started.');
+    validateGraph(nodes,edges);
+    if(nodes.some(n=>n.layout_version!==layoutVersion))throw new Error('Database layout is out of date.');
+    locations=nodes;
+    paths=edges;
+    cloudReady=true;
+    if(selected && !byId(selected)){
+      selected=null;
+      $('building-card').hidden=true;
+    }
+    initializeLocations();
+    if(selected && !$('building-card').hidden)renderDetails(byId(selected));
+    $('data-status').textContent='Connected to the campus database.';
+    $('map-warning').hidden=true;
+  } catch(error){
+    if(request!==revision)throw error;
+    mapUnavailable();
+    throw error;
+  }
 }
 async function saveLocation(id,changes,original){
   await account.requireAdmin();
@@ -161,15 +237,16 @@ async function saveLocation(id,changes,original){
     return {...original,...changes};
   }
   if(!cloudReady)throw new Error('The campus database is unavailable. Nothing was saved.');
-  const version=original.updated_at?'&updated_at=eq.'+encodeURIComponent(original.updated_at):'';
+  if(!original.updated_at)throw new Error('Missing edit timestamp. Check the database schema before saving.');
+  const version='&updated_at=eq.'+encodeURIComponent(original.updated_at);
   const rows=await api('locations?id=eq.'+encodeURIComponent(id)+version,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(changes)});
   if(!Array.isArray(rows)||rows.length!==1)throw new Error('This location changed or access was denied. Close and reopen the editor to load the latest details.');
   return rows[0];
 }
-mountAccountUI({account,getLocations:()=>locations,saveLocation,notify:toast,onSaved:async updated=>{
+mountAccountUI({account,refreshLocations:reloadLocations,getLocations:()=>locations,saveLocation,notify:toast,onSaved:async updated=>{
+  revision++;
   locations=locations.map(n=>n.id===updated.id?updated:n);category='All places';initializeLocations();
-  refreshRoute();
-  if(selected===updated.id)selectLocation(updated.id);
+  if(selected===updated.id && !$('building-card').hidden)renderDetails(updated);
 }});
 mountSignup({account});
 const googleLogin=mountGoogleLogin({account,notify:toast});
@@ -180,26 +257,34 @@ if(!cloud){
   locations=[...demoLocations,...published.map(row=>row.location)].map(n=>{try{const patch=patches[n.id];if(!patch)return n;return {...n,...locationChanges({...patch,facilities:Array.isArray(patch.facilities)?patch.facilities.join('\n'):'',aliases:Array.isArray(patch.aliases)?patch.aliases.join('\n'):''})};}catch{return n;}});
   paths = [...demoPaths, ...published.map(row => row.path)].map(edge => ({...edge, ...pathStatus[`${edge.from}|${edge.to}`]}));
 }
+mountFeedbackInbox({account,api,cloud,read,save,byId});
+mountTools({account,api,cloud,read,save,selectLocation,setTab,
+  graph:()=>({locations,paths,route,allowed:usablePaths()})});
 mountGateQr();
 mountLandmarkEstimates();
-mountGoogleDirections(config);
+const walking=mountWalking({byId,shortest,preview:mountGoogleDirections(config)});
 publishing = mountPublishLocation({account, rpc, cloud, read, save, getGraph: () => ({locations, paths}), show2D: renderMap, onPublished: async published => {
   category='All places';savedOnly=false;$('search').value='';setTab('explore');
-  if (cloud) await reloadLocations();
+  if (cloud) {
+    try { await reloadLocations(); }
+    catch { toast('Published. Refresh the map to load the new place.'); return; }
+  }
   else {
     locations = [...locations.filter(place => place.id !== published.location.id), published.location];
     paths = [...paths.filter(edge => edge.to !== published.location.id), published.path];
     initializeLocations();
   }
-  refreshRoute();
   const place=byId(cloud?published:published.location.id);
+  if(!place)toast('Published. Refresh the map to load the new place.');
   if(place){selectLocation(place.id);toast(`Published ${place.name}. Search for this name in the directory.`);}
 }});
 mountLocationRequests({account, api, cloud, read, save, getGraph: () => ({locations, paths}), onPublish: publishing.open});
 mountPathStatus({account, api, cloud, read, save, getGraph: () => ({locations, paths}), onSaved: (edge, patch) => {
-  paths = paths.map(candidate => candidate === edge ? {...candidate, ...patch} : candidate);
-  renderMap();
-  refreshRoute();
+  paths = paths.map(candidate => candidate.from===edge.from && candidate.to===edge.to ? {...candidate, ...patch} : candidate);
+  revision++;
+  if(activeTrip)refreshRoute();
+  else renderMap();
+  if(selected && !$('building-card').hidden)renderDetails(byId(selected));
 }});
 initializeLocations();renderAccount(account.state());
 const linkedStart = new URLSearchParams(window.location?.search ?? '').get('from');
@@ -210,8 +295,9 @@ if (linkedStart && visiblePlaces().some(place => place.id === linkedStart)) {
 if(!await googleLogin.completeReturn())await account.restore();
 if(cloud){
   $('data-status').textContent='Connecting to the database…';
-  try{await reloadLocations();}catch{$('data-status').textContent='Database unavailable. Using local map data.';toast('Database unavailable. Using local map data.');}
-  // Refresh public map data for other visitors without changing an open editor.
-  const refresh=()=>{if(!document.hidden&&!$('admin-dialog').open)reloadLocations().catch(()=>{$('data-status').textContent='Database unavailable. Showing the last loaded map.';});};
+  const refresh=()=> {
+    if(!document.hidden && !$('admin-dialog').open) return reloadLocations().catch(()=>{ /* map warning already visible */ });
+  };
+  await reloadLocations().catch(()=>toast($('data-status').textContent));
   setInterval(refresh,10000);window.addEventListener('focus',refresh);
 }

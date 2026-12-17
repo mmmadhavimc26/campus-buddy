@@ -61,7 +61,7 @@ test('BFS directions, swapping endpoints and clearing the route work',async({pag
   await page.getByRole('button',{name:'Find route',exact:true}).click();
   await expect(page.locator('.selected-route')).toHaveCount(1);await expect(page.locator('.route-marker')).toHaveCount(2);
   await expect(page.locator('#route-result .route-steps')).toContainText('Library');await expect(page.locator('#route-result')).toContainText('Walking time unavailable');
-  await expect(page.getByLabel('Route method').locator('option')).toHaveCount(2);
+  await expect(page.getByLabel('Route method').locator('option')).toHaveCount(3);
   await expect(page.getByLabel('Route method')).toHaveValue('bfs');
   await page.getByRole('button',{name:'Swap starting point and destination'}).click();
   await expect(page.locator('#start')).toHaveValue('library');await expect(page.locator('#destination')).toHaveValue('gate');
@@ -102,6 +102,8 @@ test('mobile layout fits the viewport and the map still works',async({page})=>{
   await page.setViewportSize({width:390,height:844});await loaded(page);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.getByRole('searchbox').fill('canteen');await expect(page.locator('#directory .location')).toHaveCount(1);
+  await expect(page.locator('#location-count')).toHaveText('1 place');
   await page.locator('#directory .location').click();await expect(page.locator('#building-card')).toBeVisible();
+  await expect(page.locator('.nearby')).toContainText('Nearby facilities (estimated)');
   await page.screenshot({path:'test-results/campus-mobile.png',fullPage:true});
 });

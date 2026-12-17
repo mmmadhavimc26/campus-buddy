@@ -1,5 +1,6 @@
 import {locationChanges} from './location-editor.js';
-export function mountAccountUI({account,getLocations,saveLocation,onSaved,notify}){
+import {mountAdminMfa} from './admin-mfa-ui.js';
+export function mountAccountUI({account,getLocations,saveLocation,onSaved,notify,refreshLocations}){
   const $=id=>document.getElementById(id);
   let original=null,saving=false;
   function openLogin(){
@@ -25,9 +26,15 @@ export function mountAccountUI({account,getLocations,saveLocation,onSaved,notify
     $('admin-result').textContent='';
   }
   $('admin-location').onchange=fillEditor;
-  $('admin-open').onclick=async()=>{
+  async function openAdmin(){
+    if ($('admin-dialog').open) return;
     try{
       await account.requireAdmin();
+      if(account.state().configured) {
+        try { await refreshLocations(); }
+        catch { throw new Error('Unable to load the current campus map. Check your connection and retry.'); }
+        if(!account.state().admin)return;
+      }
       const places=getLocations().filter(n=>n.kind!=='junction');
       // Build options as text nodes so location content cannot become markup.
       $('admin-location').replaceChildren(...places.map(n=>{const option=document.createElement('option');option.value=n.id;option.textContent=n.name;return option;}));
@@ -35,7 +42,8 @@ export function mountAccountUI({account,getLocations,saveLocation,onSaved,notify
       $('admin-mode').textContent=account.state().demo?'Demo: changes are saved in this browser only.':'Changes are saved to Supabase and published to the campus map.';
       fillEditor();$('admin-dialog').showModal();
     }catch(error){notify(error.message);}
-  };
+  }
+  $('admin-open').onclick=mountAdminMfa({account,openAdmin,notify});
   $('admin-close').onclick=()=>$('admin-dialog').close();
   $('admin-form').onsubmit=async event=>{
     event.preventDefault();if(saving||!original)return;

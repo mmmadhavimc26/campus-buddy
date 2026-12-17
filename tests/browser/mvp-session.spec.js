@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {testAccessToken} from '../auth-fixtures.mjs';
 import {locations, paths} from '../../src/data.js';
 
 test('a returning QR visitor stays signed in across tabs and sign-out reaches both tabs', async ({page, context}) => {
@@ -33,7 +34,7 @@ test('cloud QR restores and refreshes the session, and closures reroute visitors
     if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
     if(url.pathname==='/auth/v1/token') {
       if(url.searchParams.get('grant_type')==='refresh_token')refreshes++;
-      return send({access_token:'test-access',refresh_token:'test-refresh',expires_in:3600,user});
+      return send({access_token:testAccessToken(),refresh_token:'test-refresh',expires_in:3600,user});
     }
     if(url.pathname==='/auth/v1/user')return send(user);
     if(url.pathname==='/auth/v1/logout')return send({});

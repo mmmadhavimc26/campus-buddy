@@ -64,3 +64,11 @@ test('reversed duplicate paths use consistent distance and geometry', () => {
   assert.deepEqual(routeCoordinates(nodes, edges, result.route), [[a.x,a.y],[500,500],[b.x,b.y],[c.x,c.y]]);
   assert.equal(findRoute(nodes, edges, c.id, a.id, 'dijkstra').distance, 2);
 });
+
+test('routing ignores closed edges and validates directory data before a refresh',()=>{
+  assert.deepEqual(findRoute(locations,[{from:'main',to:'gate',distance:2,is_closed:true}],'main','gate').route,[]);
+  for(const patch of [{aliases:[null]},{facilities:[{}]},{id:1},{kind:'junction'}]){
+    assert.throws(()=>validateGraph([{...locations[0],...patch}],[]));
+  }
+  assert.throws(()=>validateGraph(locations,[{...paths[0],is_closed:'false'}]));
+});

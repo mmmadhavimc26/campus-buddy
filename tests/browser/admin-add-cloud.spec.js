@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {testAccessToken} from '../auth-fixtures.mjs';
 import {locations,paths,layoutVersion} from '../../src/data.js';
 
 test('cloud admin creation saves a pinned draft then publishes and resets stale search filters',async({page})=>{
@@ -11,7 +12,7 @@ test('cloud admin creation saves a pinned draft then publishes and resets stale 
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'apikey,authorization,content-type,prefer'};
     const send=json=>r.fulfill({json,headers});
     if(request.method()==='OPTIONS')return r.fulfill({status:204,headers});
-    if(url.pathname==='/auth/v1/token')return send({access_token:'token',refresh_token:'refresh',expires_in:3600,user});
+    if(url.pathname==='/auth/v1/token')return send({access_token:testAccessToken(),refresh_token:'refresh',expires_in:3600,user});
     if(url.pathname==='/rest/v1/admin_users')return send([{user_id:user.id}]);
     if(url.pathname==='/rest/v1/rpc/current_account_type')return send('visitor');
     if(url.pathname==='/rest/v1/locations')return send(published?[...locations,published]:locations);

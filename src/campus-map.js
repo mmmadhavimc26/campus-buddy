@@ -1,5 +1,5 @@
 import {project,places as referencePlaces} from './data.js';
-import {routeCoordinates} from './graph.js';
+import {eligiblePaths,routeCoordinates} from './graph.js';
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const points=coordinates=>coordinates.map(point=>project(point).join(',')).join(' ');
 const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
@@ -39,7 +39,7 @@ const grounds=[
   {location:null,label:'Kabaddi',shape:rect(2650,892,75,49)}
 ];
 function attrs(node,selected,visibleIds){return `class="map-node ${selected===node.id?'selected':''} ${visibleIds&&!visibleIds.has(node.id)?'map-dimmed':''}" data-location="${esc(node.id)}" role="button" tabindex="0" aria-label="${esc(node.name)}" aria-pressed="${selected===node.id}"`;}
-export function renderCampusMap({locations,paths,route=[],selected=null,visibleIds=null}){
+export function renderCampusMap({locations,paths,route=[],stepFreeOnly=false,selected=null,visibleIds=null}){
   const lookup=new Map(locations.map(n=>[n.id,n])),selectedNode=lookup.get(selected);
   if(visibleIds){
     const buildings=new Set(locations.filter(n=>visibleIds.has(n.id)&&n.building_id).map(n=>n.building_id));
@@ -72,6 +72,6 @@ export function renderCampusMap({locations,paths,route=[],selected=null,visibleI
   for (const n of locations.filter(place => place.id.startsWith('suggested-'))) {
     html += `<g ${attrs(n,selected,visibleIds)}><circle class="published-pin" cx="${n.x}" cy="${n.y}" r="8"/><text class="building-label" x="${n.x}" y="${n.y + 20}" text-anchor="middle">${esc(n.name)}</text></g>`;
   }
-  if(route.length){html+=`<polyline class="selected-route" points="${routeCoordinates(locations,paths,route).map(p=>p.join(',')).join(' ')}"/>`;for(const [index,id] of [[0,route[0]],[1,route.at(-1)]]){const n=lookup.get(id);html+=`<g class="route-marker"><circle cx="${n.x}" cy="${n.y}" r="12"/><text x="${n.x}" y="${n.y+4}" text-anchor="middle">${index?'B':'A'}</text></g>`;}}
+  if(route.length){html+=`<polyline class="selected-route" points="${routeCoordinates(locations,eligiblePaths(paths,stepFreeOnly),route).map(p=>p.join(',')).join(' ')}"/>`;for(const [index,id] of [[0,route[0]],[1,route.at(-1)]]){const n=lookup.get(id);html+=`<g class="route-marker"><circle cx="${n.x}" cy="${n.y}" r="12"/><text x="${n.x}" y="${n.y+4}" text-anchor="middle">${index?'B':'A'}</text></g>`;}}
   return html;
 }

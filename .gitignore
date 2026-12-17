@@ -11,6 +11,7 @@ playwright-report/
 
 # Local setup notes and database administration files.
 /ACCOUNTS.md
+/AUDIT.md
 /BROWSER_TEST_REPORT.md
 /CONNECT_AND_TEST.md
 /DEPLOYMENT.md

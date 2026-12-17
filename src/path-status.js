@@ -4,7 +4,8 @@ export function mountPathStatus({account, api, cloud, read, save, getGraph, onSa
   const picker = $('path-status-edge');
   const status = $('path-status-result');
 
-  function selectedEdge() { return getGraph().paths[Number(picker.value)]; }
+  let choices=[];
+  function selectedEdge() { return choices[Number(picker.value)]; }
   function fill() {
     const edge = selectedEdge();
     $('path-closed').checked = edge?.is_closed === true;
@@ -15,6 +16,7 @@ export function mountPathStatus({account, api, cloud, read, save, getGraph, onSa
   $('path-status-open').onclick = () => {
     if (!account.state().admin) return;
     const {locations, paths} = getGraph();
+    choices=paths.slice();
     const lookup = new Map(locations.map(place => [place.id, place.kind === 'junction' ? `${place.name} (${place.id})` : place.name]));
     picker.replaceChildren(...paths.map((edge, index) => {
       const option = document.createElement('option');
@@ -33,19 +35,24 @@ export function mountPathStatus({account, api, cloud, read, save, getGraph, onSa
     const value = $('path-step-free').value;
     const patch = {is_closed: $('path-closed').checked, step_free: value === 'unknown' ? null : value === 'true'};
     button.disabled = true;
+    picker.disabled = true;
     try {
       await account.requireAdmin();
       if (cloud) {
-        const rows = await api(`paths?id=eq.${encodeURIComponent(edge.id)}`, {method: 'PATCH', headers: {Prefer: 'return=representation'}, body: JSON.stringify(patch)});
+        if (edge.id == null || typeof edge.is_closed !== 'boolean' || edge.step_free === undefined) throw new Error('Missing walkway data');
+        const access = edge.step_free === null ? 'is.null' : 'eq.' + edge.step_free;
+        const filter = 'paths?id=eq.' + encodeURIComponent(edge.id) + '&is_closed=eq.' + edge.is_closed + '&step_free=' + access;
+        const rows = await api(filter, {method: 'PATCH', headers: {Prefer: 'return=representation'}, body: JSON.stringify(patch)});
         if (!Array.isArray(rows) || rows.length !== 1) throw new Error('Path unavailable');
       } else {
         const changes = read('vjti-demo-path-status', {});
         changes[`${edge.from}|${edge.to}`] = patch;
         if (!save('vjti-demo-path-status', changes)) throw new Error('Storage unavailable');
       }
+      choices[choices.indexOf(edge)]={...edge,...patch};
       onSaved(edge, patch);
       status.textContent = cloud ? 'Path status updated.' : 'Path status saved in this browser.';
-    } catch { status.textContent = 'Could not save the path status.'; }
-    finally { button.disabled = false; }
+    } catch { status.textContent = 'Walkway changed or unavailable. Reopen Manage locations to load current access and retry.'; }
+    finally { button.disabled = false; picker.disabled = false; }
   };
 }

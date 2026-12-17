@@ -97,3 +97,20 @@ test('Google script load failure can be retried', async ({page}) => {
   await expect(dialog.getByRole('status')).toContainText('Google Maps could not load');
   await expect(dialog.getByRole('button', {name: 'Show walking route'})).toBeEnabled();
 });
+
+test('configured preview routes to the Canteen pin and resets to campus on reopening',async({page})=>{
+  await setup(page);
+  await page.locator('#google-close').click();
+  await page.locator('#directory [data-location="canteen"]').click();
+  await page.locator('#place-links').getByText('Preview Google route',{exact:true}).click();
+  await expect(page.locator('#google-title')).toHaveText('Walk to Canteen');
+  await page.locator('#google-origin').fill('Matunga');
+  await page.locator('#google-compute').click();
+  await expect(page.locator('#google-status')).toContainText('920');
+  expect(await page.evaluate(()=>window.mapsCalls[0].destination)).toEqual({lat:19.0225233,lng:72.8562021});
+  await page.locator('#google-close').click();
+  await page.locator('#google-open').click();
+  const link=new URL(await page.locator('#google-external').getAttribute('href'));
+  expect(link.searchParams.get('destination')).toContain('Veermata');
+  expect(link.searchParams.has('origin')).toBe(false);
+});

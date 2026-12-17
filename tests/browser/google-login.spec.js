@@ -43,7 +43,7 @@ test('Google callback signs in a student, preserves gate link, removes code and 
   await expect(page.locator('#account-label')).toHaveText('student@mc.vjti.ac.in');
   await expect(page.locator('#account-type')).toHaveText('Student');
   await expect(page.locator('#admin-open')).toBeHidden();
-  await expect(page).toHaveURL('http://localhost:5176/?from=gate');
+  await expect(page).toHaveURL('/?from=gate');
   await expect(page.locator('#start')).toHaveValue('gate');
   await page.reload();
   await expect(page.locator('#account-type')).toHaveText('Student');
@@ -71,7 +71,7 @@ test('disabled Google provider, cancellation and unsolicited codes keep email si
   await page.goto('/?oauth=google&code=unrequested-code');
   await expect(page.locator('#login-result')).toContainText('expired or started in another tab');
   expect(calls).not.toContain('/auth/v1/token');
-  await expect(page).toHaveURL('http://localhost:5176/');
+  await expect(page).toHaveURL('/');
   await page.goto('/?oauth=google&error=access_denied');
   await expect(page.locator('#login-result')).toContainText('cancelled or declined');
   await expect(page.locator('#account-label')).toBeEmpty();

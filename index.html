@@ -14,11 +14,13 @@
   </header>
   <main>
     <h1 class="sr-only">Campus map and directions</h1>
+    <p id="map-warning" class="route-notice" role="status" hidden></p>
+    <nav class="campus-tools" aria-label="Campus tools"><button class="estimate-button" id="model-open">3D campus map</button><button class="estimate-button" id="compare-open">Compare routes</button><button class="estimate-button" id="gps-open">Live GPS</button><button class="estimate-button" id="lost-open">Lost and found</button></nav>
     <div class="workspace">
       <aside class="sidebar">
         <div class="tabs" role="tablist" aria-label="Navigation mode"><button id="explore-tab" role="tab" aria-selected="true">Places</button><button id="route-tab" role="tab" aria-selected="false">Directions</button></div>
         <section id="explore-panel"><label class="search-box"><input id="search" type="search" placeholder="Search for a place" aria-label="Search campus locations"></label><div class="filter-heading">Categories <span id="location-count"></span></div><div class="chips" id="categories" aria-label="Filter locations"></div><div class="list-heading"><h2 id="list-title">Campus directory</h2><button id="saved-toggle" class="text-button">Saved places</button></div><div id="directory" class="directory"></div><div id="recent" class="recent"></div></section>
-        <section id="route-panel" hidden><h2>Find a route</h2><p class="muted">Choose where to start and where to go.</p><form id="route-form"><label class="field">Starting point<select aria-label="Starting point" id="start" required></select></label><button type="button" class="swap" id="swap" aria-label="Swap starting point and destination">⇅</button><label class="field">Destination<select aria-label="Destination" id="destination" required></select></label><label class="field">Route method<select id="route-method"><option value="bfs">BFS</option><option value="dijkstra">Dijkstra</option></select></label><p id="route-method-note" class="muted">Finds a route with the fewest path connections.</p><label class="check-field"><input type="checkbox" id="step-free-only"> Verified step-free paths only</label><button class="primary" type="submit">Find route</button></form><div class="dialog-actions"></div><p class="muted">For approximate metres including floors, use the distance calculator.</p><button type="button" id="route-estimates-open" class="estimate-button">Estimate distance</button><div id="route-result" aria-live="polite"></div></section>
+        <section id="route-panel" hidden><h2>Find a route</h2><p class="muted">Choose where to start and where to go.</p><form id="route-form"><label class="field">Starting point<select aria-label="Starting point" id="start" required></select></label><button type="button" id="suggest-start" class="text-button">Use my GPS to suggest a start</button><div id="origin-hint" role="status"></div><button id="confirm-start" class="estimate-button" type="button" hidden></button><button type="button" class="swap" id="swap" aria-label="Swap starting point and destination">⇅</button><label class="field">Destination<select aria-label="Destination" id="destination" required></select></label><label class="field">Route method<select id="route-method"><option value="bfs">BFS</option><option value="dfs">DFS</option><option value="dijkstra">Dijkstra</option></select></label><p id="route-method-note" class="muted">Finds a route with the fewest path connections.</p><label class="check-field"><input type="checkbox" id="step-free-only"> Verified step-free paths only</label><button class="primary" type="submit">Find route</button></form><button class="text-button" id="shortest">Shortest campus route</button><div id="route-links" class="walk-links"></div><button id="compare-route" class="text-button">Compare BFS, DFS and Dijkstra</button><p class="muted">For approximate metres including floors, use the distance calculator.</p><button type="button" id="route-estimates-open" class="estimate-button">Estimate distance</button><div id="route-result" aria-live="polite"></div></section>
 
       </aside>
       <section class="map-panel" aria-label="Interactive VJTI campus map">
@@ -37,7 +39,24 @@
   <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-heading"><h2 id="about-title">About this map</h2><button type="button" id="about-close" class="icon-button" aria-label="Close about">×</button></div><p>This is a student campus navigation project, not an official VJTI service.</p><p>The layout uses the campus signboard photographed in 2012. Buildings and paths may have changed. Paths are inferred and distances have not been measured.</p><h3>Map credit</h3><p>Map of VJTI.JPG by <a href="https://commons.wikimedia.org/wiki/File:Map_of_VJTI.JPG" target="_blank" rel="noopener">Ankitdaf</a>, 13 April 2012. Source image and this modified vector layout: <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Changes include simplified outlines, changed proportions, labels and connecting paths.</p><p><a href="assets/vjti-campus-signboard.jpg" target="_blank" rel="noopener">Original photograph</a></p><p id="data-status" class="muted">Using local map data.</p></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <dialog id="login-dialog" aria-labelledby="login-title"><form id="login-form"><div class="dialog-heading"><h2 id="login-title">Sign in</h2><button type="button" id="login-close" class="icon-button" aria-label="Close sign in">×</button></div><p class="muted" id="login-note">Sign in with your campus account.</p><button id="google-login" class="google-login-button" type="button" hidden>Continue with Google</button><label class="field">Email<input id="login-email" type="email" autocomplete="username" required maxlength="254"></label><label class="field">Password<input id="login-password" type="password" autocomplete="current-password" required maxlength="200"></label><button class="primary" id="login-submit" type="submit">Sign in</button><p id="login-result" role="status" class="form-message"></p><button type="button" class="text-button" id="signup-open" hidden>Create an account</button><div id="demo-logins" hidden><p class="muted">Demo mode. These accounts use browser data only.</p><button class="demo-account" type="button" id="demo-student">Fill student login</button><button class="demo-account" type="button" id="demo-admin">Fill admin login</button><p class="demo-credentials">Student: student@demo.local / Student123!<br>Admin: admin@demo.local / Admin123!</p></div></form></dialog>
-  <dialog id="admin-dialog" class="admin-dialog" aria-labelledby="admin-title"><div class="dialog-heading"><h2 id="admin-title">Manage locations</h2><button type="button" id="admin-close" class="icon-button" aria-label="Close location management">×</button></div><p id="admin-mode" class="muted"></p><div class="dialog-actions"><button type="button" class="estimate-button" id="admin-add-location">Add location</button><button type="button" class="text-button" id="requests-open">Missing-location requests</button><button type="button" class="text-button" id="path-status-open">Walkway access</button></div><label class="field">Location<select aria-label="Location" id="admin-location"></select></label><form id="admin-form"><div class="admin-grid"><label class="field">Name<input id="edit-name" required maxlength="120"></label><label class="field">Category<input id="edit-category" required maxlength="60" list="category-options"><datalist id="category-options"></datalist></label><label class="field">Floor<input id="edit-floor" maxlength="100"></label><label class="field">Room / office<input id="edit-room" maxlength="100"></label></div><label class="field">Opening hours<input id="edit-opening_hours" maxlength="200" placeholder="e.g. Mon–Fri, 9 am–5 pm"></label><label class="field">Description<textarea id="edit-description" rows="3" maxlength="2000"></textarea></label><div class="admin-grid"><label class="field">Facilities (one per line)<textarea id="edit-facilities" rows="3"></textarea></label><label class="field">Other search names (one per line)<textarea id="edit-aliases" rows="3"></textarea></label></div><button class="primary" id="admin-save" type="submit">Save changes</button><p id="admin-result" class="form-message" role="status"></p></form></dialog>
+  <dialog id="admin-dialog" class="admin-dialog" aria-labelledby="admin-title"><div class="dialog-heading"><h2 id="admin-title">Manage locations</h2><button type="button" id="admin-close" class="icon-button" aria-label="Close location management">×</button></div><p id="admin-mode" class="muted"></p><div class="dialog-actions"><button type="button" class="estimate-button" id="admin-add-location">Add location</button><button type="button" class="text-button" id="requests-open">Missing-location requests</button><button type="button" class="text-button" id="path-status-open">Walkway access</button><button type="button" class="text-button" id="reports-open">Feedback inbox</button></div><label class="field">Location<select aria-label="Location" id="admin-location"></select></label><form id="admin-form"><div class="admin-grid"><label class="field">Name<input id="edit-name" required maxlength="120"></label><label class="field">Category<input id="edit-category" required maxlength="60" list="category-options"><datalist id="category-options"></datalist></label><label class="field">Floor<input id="edit-floor" maxlength="100"></label><label class="field">Room / office<input id="edit-room" maxlength="100"></label></div><label class="field">Opening hours<input id="edit-opening_hours" maxlength="200" placeholder="e.g. Mon–Fri, 9 am–5 pm"></label><label class="field">Description<textarea id="edit-description" rows="3" maxlength="2000"></textarea></label><div class="admin-grid"><label class="field">Facilities (one per line)<textarea id="edit-facilities" rows="3"></textarea></label><label class="field">Other search names (one per line)<textarea id="edit-aliases" rows="3"></textarea></label></div><button class="primary" id="admin-save" type="submit">Save changes</button><p id="admin-result" class="form-message" role="status"></p></form></dialog>
+  <dialog id="admin-mfa-dialog" aria-labelledby="admin-mfa-title">
+    <div class="dialog-heading">
+      <h2 id="admin-mfa-title">Verify administrator</h2>
+      <button type="button" id="admin-mfa-close" class="icon-button" aria-label="Close authenticator">×</button>
+    </div>
+    <div id="admin-mfa-setup" hidden>
+      <p>Scan this QR code with your authenticator app, then enter its code below.</p>
+      <div id="admin-mfa-qr"></div>
+      <details><summary>Enter a setup key manually</summary><code id="admin-mfa-key"></code></details>
+    </div>
+    <form id="admin-mfa-form" hidden>
+      <label class="field" id="admin-mfa-factor-field" hidden>Authenticator<select id="admin-mfa-factor"></select></label>
+      <label class="field">Six-digit authenticator code<input id="admin-mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+      <button type="submit" id="admin-mfa-submit" class="primary">Unlock admin tools</button>
+    </form>
+    <p id="admin-mfa-status" class="form-message" role="status" aria-live="polite"></p>
+  </dialog>
   <dialog id="gate-qr-dialog" aria-labelledby="gate-qr-title">
     <div class="dialog-heading"><h2 id="gate-qr-title">Main Gate QR code</h2><button type="button" id="gate-qr-close" class="icon-button" aria-label="Close gate QR code">×</button></div>
     <p class="muted">Scan to open directions starting at Main Gate (North).</p>
@@ -64,6 +83,20 @@
       <button id="suggestion-submit" class="primary" type="submit">Send suggestion</button>
       <p id="suggestion-status" role="status" class="form-message"></p>
     </form>
+  </dialog>
+  <dialog id="reports-dialog" class="admin-dialog" aria-labelledby="reports-title">
+    <div class="dialog-heading"><h2 id="reports-title">Feedback inbox</h2><button type="button" id="reports-close" class="icon-button" aria-label="Close feedback inbox">×</button></div>
+    <p class="muted">Responses are internal notes. Anonymous reporters cannot receive replies.</p>
+    <label class="field">Show reports<select id="reports-filter">
+      <option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="resolved">Resolved</option><option value="">All reports</option>
+    </select></label>
+    <div class="dialog-actions">
+      <button type="button" class="text-button" id="reports-refresh">Refresh feedback</button>
+      <button type="button" class="text-button" id="reports-previous">Previous</button>
+      <button type="button" class="text-button" id="reports-next">Next</button>
+    </div>
+    <p id="reports-status" role="status"></p>
+    <div id="reports-list" class="requests-list"></div>
   </dialog>
   <dialog id="requests-dialog" class="admin-dialog" aria-labelledby="requests-title">
     <div class="dialog-heading"><h2 id="requests-title">Missing-location requests</h2><button type="button" id="requests-close" class="icon-button" aria-label="Close location requests">×</button></div>
@@ -143,6 +176,35 @@
     <details><summary>How we work it out</summary><p>We start with the distance between the map pins and add 15–50% for bends, 10–30 m for corridors, and 8–14 m of stair walking per floor. Those additions are rough assumptions; we haven’t measured them on campus.</p><p>Going through ground level includes the stairs down from your starting floor and up to your destination. Staying inside connected buildings counts only the difference between floors.</p></details>
     <p class="muted">Use this as a rough guide. We haven’t checked every pin, corridor or staircase on campus. Lift access isn’t included. Use the campus map for your route.</p>
     <div id="estimate-sources" class="estimate-sources"></div>
+  </dialog>
+  <dialog class="admin-dialog extension" id="model-dialog" aria-labelledby="model-title">
+    <div class="dialog-heading"><h2 id="model-title">3D campus map</h2><button class="icon-button" id="model-close" aria-label="Close 3D campus map">×</button></div>
+    <p class="muted">Drag to rotate. Heights and footprints are illustrative. Select a building to explore it on the 2D map.</p>
+<svg id="scene" viewBox="-580 -420 1160 840" aria-label="Rotatable campus model"></svg>
+<div class="dialog-actions"><button id="turn-left">Rotate left</button><button id="turn-right">Rotate right</button><button id="model-reset">Reset view</button></div>
+<label class="field">Tilt<input type="range" id="tilt" min="20" max="80" value="49"></label><label class="field">Magnification<input id="magnify" type="range" min="75" max="220" value="100"></label>
+  </dialog>
+  <dialog class="admin-dialog extension" id="compare-dialog" aria-labelledby="compare-title">
+    <div class="dialog-heading"><h2 id="compare-title">Compare routes</h2><button class="icon-button" id="compare-close" aria-label="Close Compare routes">×</button></div>
+    <p id="compare-summary"></p><div id="comparison"></div><p class="muted">BFS minimizes connections. DFS explores one branch at a time and may take a longer route. Dijkstra minimizes stored cost. Costs are graph weights and may be estimates. Timings average ten searches including graph setup and vary by device.</p>
+  </dialog>
+  <dialog class="admin-dialog extension" id="gps-dialog" aria-labelledby="gps-title">
+    <div class="dialog-heading"><h2 id="gps-title">Live GPS</h2><button class="icon-button" id="gps-close" aria-label="Close Live GPS">×</button></div>
+    <p class="muted">Track your position on this device. The trail clears when you stop or leave this view. Geographic pins are approximate and separate from the campus drawing.</p>
+<button id="track" class="primary">Start tracking</button><p id="fix" role="status">Tracking off</p><svg id="trail" viewBox="-160 -140 320 280" hidden aria-label="North-up location trail and reference points"></svg><p id="nearest"></p><button id="share-fix" class="estimate-button" hidden>Share my current location</button><div role="status" id="fix-share-status"></div><small>Shares a single Google Maps pin. Your trail stays private.</small><p class="muted">Blue marks your position. Green dots show reference landmarks. Distances are straight-line estimates.</p>
+  </dialog>
+  <dialog class="admin-dialog extension" id="lost-dialog" aria-labelledby="lost-title">
+    <div class="dialog-heading"><h2 id="lost-title">Lost and found</h2><button class="icon-button" id="lost-close" aria-label="Close Lost and found">×</button></div>
+    <p class="muted" id="lost-note"></p>
+<details id="new-post"><summary>Report an item</summary><form id="post-form">
+<label class="field">Type<select name="kind"><option>Lost</option><option>Found</option></select></label>
+<label class="field">Item<input name="title" required maxlength="90"></label>
+<label class="field">Last seen or found near<input name="place" required maxlength="120"></label>
+<label class="field">Public description<textarea name="description" required maxlength="600" placeholder="Keep identifying details private for verification"></textarea></label>
+<button class="primary">Submit for review</button></form></details>
+<label class="field">Search items<input id="lost-search" type="search"></label>
+<div class="dialog-actions"><select id="lost-filter" aria-label="Item type"><option value="">All items</option><option>Lost</option><option>Found</option></select><button id="lost-refresh">Refresh listings</button></div>
+<p id="lost-status" role="status"></p><div id="items" class="requests-list"></div>
   </dialog>
   <script src="config.js"></script><script type="module" src="src/app.js"></script>
 </body></html>

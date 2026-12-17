@@ -46,7 +46,7 @@ test('register, confirm prompt, real password sign-in, restore and logout preser
   await dialog.getByRole('button',{name:'Create account',exact:true}).click();
   await expect(dialog.getByRole('status')).toContainText('Check your email');
   expect(calls).toHaveLength(1);
-  expect(calls[0].query).toBe('http://localhost:5176/?account=confirm');
+  expect(calls[0].query).toBe(new URL('/?account=confirm', test.info().project.use.baseURL).href);
   expect(calls[0].body).toEqual({email:'visitor@example.test',password:'Test-password-123'});
   await expect(dialog.getByLabel('Password',{exact:true})).toHaveValue('');
   await dialog.getByRole('button',{name:'Back to sign in'}).click();
@@ -69,7 +69,7 @@ test('register, confirm prompt, real password sign-in, restore and logout preser
 test('confirmation return removes tokens from URL and requires password login', async ({page,context}) => {
   await fixture(context);
   await page.goto('/?account=confirm#from=ignored&access_token=untrusted&refresh_token=untrusted&type=signup');
-  await expect(page).toHaveURL('http://localhost:5176/');
+  await expect(page).toHaveURL('/');
   await expect(page.getByRole('dialog',{name:'Sign in',exact:true})).toBeVisible();
   await expect(page.locator('#login-result')).toContainText('Sign in with your email and password');
   await expect(page.locator('#admin-open')).toBeHidden();
@@ -80,7 +80,7 @@ test('expired confirmation and email delivery failures remain recoverable', asyn
   await fixture(context);
   await page.goto('/?account=confirm#error=access_denied&error_description=expired');
   await expect(page.locator('#login-result')).toContainText('expired');
-  await expect(page).toHaveURL('http://localhost:5176/');
+  await expect(page).toHaveURL('/');
   await page.getByRole('button',{name:'Create an account',exact:true}).click();
   await page.route(origin+'/auth/v1/signup?**',r=>r.fulfill({status:429,json:{msg:'Email rate limit exceeded'},headers:{'access-control-allow-origin':'*'}}));
   const dialog=page.getByRole('dialog',{name:'Create an account',exact:true});

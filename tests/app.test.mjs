@@ -4,7 +4,7 @@ import {locations,paths} from '../src/data.js';
 import {findRoute,routeCoordinates} from '../src/graph.js';
 test('app initializes and search, selection and routing use the same interactive map',async()=>{
   const elements=new Map(),events=new Map();
-  const element=id=>{if(id==='algorithm')throw new Error('Algorithm selector must not be accessed');if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:false,dataset:{},setAttribute(){},addEventListener(){},focus(){},getBoundingClientRect(){return {width:1000,height:760};}});return elements.get(id);};
+  const element=id=>{if(id==='algorithm')throw new Error('Algorithm selector must not be accessed');if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',textContent:'',hidden:false,dataset:{},setAttribute(){},replaceChildren(){},addEventListener(){},focus(){},getBoundingClientRect(){return {width:1000,height:760};}});return elements.get(id);};
   globalThis.document={getElementById:element,addEventListener:(name,fn)=>events.set(name,fn)};
   globalThis.window={CAMPUS_CONFIG:{}};
   globalThis.localStorage={getItem(){return null;},setItem(){}};

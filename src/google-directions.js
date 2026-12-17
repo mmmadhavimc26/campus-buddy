@@ -5,7 +5,7 @@ export function mountGoogleDirections(config) {
   const dialog = $('google-dialog');
   const status = $('google-status');
   const key = config.googleMapsBrowserKey;
-  let mapsPromise, map;
+  let mapsPromise, map, destination=campus;
   let lines = [];
   let revision = 0;
   let callbackId = 0;
@@ -56,13 +56,18 @@ export function mountGoogleDirections(config) {
   }
   function updateLink() {
     const url = new URL('https://www.google.com/maps/dir/');
-    url.search = new URLSearchParams({api: '1', destination: campus, travelmode: 'walking'});
+    url.search = new URLSearchParams({api: '1', destination: typeof destination==='string'?destination:destination.lat+','+destination.lng, travelmode: 'walking'});
     const origin = $('google-origin').value.trim();
     if (origin) url.searchParams.set('origin', origin);
     $('google-external').href = url.href;
   }
   $('google-origin').oninput = () => { invalidate(); updateLink(); };
-  $('google-open').onclick = () => {
+  $('google-open').onclick = () => open();
+  function open(name,pin) {
+    destination=pin?{lat:pin.latitude,lng:pin.longitude}:campus;
+    $('google-title').textContent=pin?'Walk to '+name:'Get to VJTI';
+    $('google-map').setAttribute('aria-label',$('google-title').textContent);
+    $('google-origin').value='';
     updateLink();
     $('google-config-note').hidden = Boolean(key);
     $('google-compute').disabled = !key;
@@ -102,7 +107,7 @@ export function mountGoogleDirections(config) {
       const maps = await loadMaps();
       const [{Map}, {Route}, {LatLngBounds}] = await Promise.all(['maps', 'routes', 'core'].map(name => maps.importLibrary(name)));
       if (request !== revision || !dialog.open) return;
-      const {routes} = await Route.computeRoutes({origin, destination: campus, travelMode: 'WALKING',
+      const {routes} = await Route.computeRoutes({origin, destination, travelMode: 'WALKING',
         fields: ['path', 'distanceMeters', 'durationMillis', 'legs', 'warnings']});
       if (request !== revision || !dialog.open) return;
       const route = routes?.[0];
@@ -137,4 +142,5 @@ export function mountGoogleDirections(config) {
       if (request === revision) $('google-compute').disabled = false;
     }
   };
+  return key ? open : null;
 }
