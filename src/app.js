@@ -15,7 +15,6 @@ import {mountWalking} from './walking.js';
 import {mountGoogleDirections} from './google-directions.js';
 import {mountSignup} from './signup.js';
 import {mountGoogleLogin} from './google-login.js';
-import {mountLandmarkEstimates} from './landmark-estimates.js';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
@@ -261,7 +260,6 @@ mountFeedbackInbox({account,api,cloud,read,save,byId});
 mountTools({account,api,cloud,read,save,selectLocation,setTab,
   graph:()=>({locations,paths,route,allowed:usablePaths()})});
 mountGateQr();
-mountLandmarkEstimates();
 const walking=mountWalking({byId,shortest,preview:mountGoogleDirections(config)});
 publishing = mountPublishLocation({account, rpc, cloud, read, save, getGraph: () => ({locations, paths}), show2D: renderMap, onPublished: async published => {
   category='All places';savedOnly=false;$('search').value='';setTab('explore');

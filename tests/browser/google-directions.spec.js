@@ -36,6 +36,10 @@ test('without a key, the external walking link works and the campus map remains 
   expect(link.searchParams.get('travelmode')).toBe('walking');
   await dialog.getByRole('button', {name: 'Close Google directions'}).click();
   await expect(page.locator('#campus-map')).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Distance estimates', exact: true})).toHaveCount(0);
+  await page.getByRole('tab', {name: 'Directions', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Find route', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Estimate distance', exact: true})).toHaveCount(0);
 });
 
 test('Google response renders the route, estimates, instructions and warnings; failed replacement clears it', async ({page}) => {
