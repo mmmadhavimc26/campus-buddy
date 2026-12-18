@@ -13,7 +13,7 @@ export function mountAccountUI({account,getLocations,saveLocation,onSaved,notify
   for(const role of ['student','admin'])$('demo-'+role).onclick=()=>{$('login-email').value=role==='admin'?'admin@demo.local':'student@demo.local';$('login-password').value=role==='admin'?'Admin123!':'Student123!';$('login-result').textContent='Demo login filled. Click Sign in.';};
   $('login-form').onsubmit=async event=>{
     event.preventDefault();if($('login-submit').disabled)return;$('login-submit').disabled=true;$('login-result').textContent='Signing in…';
-    try{const state=await account.signIn($('login-email').value,$('login-password').value);$('login-password').value='';$('login-dialog').close();notify(state.demo?'Signed in to the demo account.':'Signed in.');}
+    try{const state=await account.signIn($('login-email').value,$('login-password').value);$('login-password').value='';$('login-dialog').close();notify(state.demo?'Signed in to the demo account.':'Signed in.');promptForAdminMfa();}
     catch(error){$('login-result').textContent=error.message;}
     finally{$('login-submit').disabled=false;}
   };
@@ -43,8 +43,37 @@ export function mountAccountUI({account,getLocations,saveLocation,onSaved,notify
       fillEditor();$('admin-dialog').showModal();
     }catch(error){notify(error.message);}
   }
-  $('admin-open').onclick=mountAdminMfa({account,openAdmin,notify});
+  const verifyAdmin=mountAdminMfa({account,openAdmin,notify});
+  function promptForAdminMfa(){
+    if(account.state().promptForAdminMfa)void verifyAdmin();
+  }
+  $('admin-open').onclick=verifyAdmin;
   $('admin-close').onclick=()=>$('admin-dialog').close();
+
+  const grantDialog=$('grant-admin-dialog'),grantForm=$('grant-admin-form');
+  const grantEmail=$('grant-admin-email'),grantStatus=$('grant-admin-status'),grantSubmit=$('grant-admin-submit');
+  $('add-admin').onclick=()=>{
+    if(!account.state().canManageAdmins)return;
+    grantDialog.showModal();
+  };
+  $('grant-admin-close').onclick=()=>grantDialog.close();
+  grantDialog.addEventListener('close',()=>{grantForm.reset();grantStatus.textContent='';});
+  grantForm.onsubmit=async event=>{
+    event.preventDefault();
+    if(grantSubmit.disabled)return;
+    const email=grantEmail.value.trim();
+    grantSubmit.disabled=true;
+    grantStatus.textContent='Adding administrator…';
+    try{
+      const added=await account.addAdmin(email);
+      if(!grantDialog.open)return;
+      grantStatus.textContent=added
+        ? `Added ${email}. They’ll be asked to verify with an authenticator when they sign in.`
+        : `${email} already has administrator access.`;
+      if(added)grantForm.reset();
+    }catch(error){if(grantDialog.open)grantStatus.textContent=error.message;}
+    finally{grantSubmit.disabled=false;}
+  };
   $('admin-form').onsubmit=async event=>{
     event.preventDefault();if(saving||!original)return;
     saving=true;$('admin-save').disabled=true;$('admin-location').disabled=true;$('admin-result').textContent='Saving…';
@@ -59,5 +88,5 @@ export function mountAccountUI({account,getLocations,saveLocation,onSaved,notify
     }catch(error){$('admin-result').textContent=error.message;}
     finally{saving=false;$('admin-save').disabled=false;$('admin-location').disabled=false;}
   };
-  return {fillEditor};
+  return {fillEditor,promptForAdminMfa};
 }

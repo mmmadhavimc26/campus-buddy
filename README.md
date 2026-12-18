@@ -64,6 +64,8 @@ Administrators can open **Manage locations → Feedback inbox** to review report
 
 Connected administrators unlock management with an authenticator app after signing in. Use **Verify administrator** to enroll or enter a code. The private `supabase/admin-mfa.sql` migration adds database enforcement after the other admin migrations. Demo accounts use local data.
 
+For **Manage locations → Add admin**, apply the private `supabase/admin-management.sql` migration after `admin-mfa.sql`. In the Supabase Table Editor, set `can_manage_admins` to true on the main administrator's existing `admin_users` row. Match the row to their UID in Authentication → Users. After signing back in and verifying their authenticator, the main admin can grant access to an existing, email-verified account. On the new admin's next sign-in, Campus Buddy opens the authenticator prompt automatically.
+
 Cloud review requires the private feedback-inbox.sql migration after the base schema. An existing project only needs the reviewed upgrade. The full setup bundle is for a fresh project. The private SQL folder and generator remain outside public Git. If the migration is unavailable, public submission uses the original columns and the inbox reports an error. Preserve drafts before refreshing a conflicted review.
 
 ## Campus tools

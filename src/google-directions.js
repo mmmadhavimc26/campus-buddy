@@ -1,5 +1,13 @@
 const campus = 'Veermata Jijabai Technological Institute, Matunga, Mumbai';
 
+function routeOrigin(value) {
+  const coordinates = value.match(/^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)$/);
+  if (!coordinates) return value;
+  const lat = Number(coordinates[1]);
+  const lng = Number(coordinates[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? {lat, lng} : value;
+}
+
 export function mountGoogleDirections(config) {
   const $ = id => document.getElementById(id);
   const dialog = $('google-dialog');
@@ -107,7 +115,7 @@ export function mountGoogleDirections(config) {
       const maps = await loadMaps();
       const [{Map}, {Route}, {LatLngBounds}] = await Promise.all(['maps', 'routes', 'core'].map(name => maps.importLibrary(name)));
       if (request !== revision || !dialog.open) return;
-      const {routes} = await Route.computeRoutes({origin, destination, travelMode: 'WALKING',
+      const {routes} = await Route.computeRoutes({origin: routeOrigin(origin), destination, travelMode: 'WALKING',
         fields: ['path', 'distanceMeters', 'durationMillis', 'legs', 'warnings']});
       if (request !== revision || !dialog.open) return;
       const route = routes?.[0];

@@ -174,11 +174,13 @@ function renderAccount(state){
   $('login-open').hidden=Boolean(state.user);$('logout').hidden=!state.user;
   $('admin-open').hidden=!state.admin&&!state.adminMfaRequired;
   $('admin-open').textContent=state.adminMfaRequired?'Verify administrator':'Manage locations';
+  $('add-admin').hidden=!state.canManageAdmins;
   $('account-label').textContent=state.user?(state.demo?'Demo '+(state.admin?'admin':'student'):state.user.email):'';
   $('account-type').hidden=!state.user||state.demo||(!state.admin&&!state.accountType);
   $('account-type').textContent=state.admin?'Administrator':state.accountType==='student'?'Student':state.accountType==='visitor'?'Visitor':'';
   if(!state.admin&&!state.adminMfaRequired&&$('admin-mfa-dialog').open)$('admin-mfa-dialog').close();
   if(!state.admin&&$('suggestion-dialog').open && $('admin-dialog').open)$('suggestion-dialog').close();
+  if(!state.canManageAdmins&&$('grant-admin-dialog').open)$('grant-admin-dialog').close();
   if(!state.admin&&$('admin-dialog').open)$('admin-dialog').close();
   if(!state.admin&&$('reports-dialog').open)$('reports-dialog').close();
   if(!state.admin&&$('requests-dialog').open)$('requests-dialog').close();
@@ -242,7 +244,7 @@ async function saveLocation(id,changes,original){
   if(!Array.isArray(rows)||rows.length!==1)throw new Error('This location changed or access was denied. Close and reopen the editor to load the latest details.');
   return rows[0];
 }
-mountAccountUI({account,refreshLocations:reloadLocations,getLocations:()=>locations,saveLocation,notify:toast,onSaved:async updated=>{
+const accountUI=mountAccountUI({account,refreshLocations:reloadLocations,getLocations:()=>locations,saveLocation,notify:toast,onSaved:async updated=>{
   revision++;
   locations=locations.map(n=>n.id===updated.id?updated:n);category='All places';initializeLocations();
   if(selected===updated.id && !$('building-card').hidden)renderDetails(updated);
@@ -290,7 +292,8 @@ if (linkedStart && visiblePlaces().some(place => place.id === linkedStart)) {
   $('start').value = linkedStart;
   setTab('route');
 }
-if(!await googleLogin.completeReturn())await account.restore();
+if(await googleLogin.completeReturn())accountUI.promptForAdminMfa();
+else await account.restore();
 if(cloud){
   $('data-status').textContent='Connecting to the database…';
   const refresh=()=> {

@@ -19,14 +19,17 @@ export function createAccountClient(config,{
   const configured=Boolean(config.supabaseUrl&&config.supabaseKey);
   const storageKey=`vjti-session:${configured?config.supabaseUrl:'demo'}`;
   const oauthKey=`vjti-google-oauth:${config.supabaseUrl}`;
-  let session=null,user=null,adminMember=false,refreshing=null,accountType=null,mfaAttempt=null;
+  let session=null,user=null,adminMember=null,refreshing=null,accountType=null,mfaAttempt=null;
   const state=()=>{
     const demo = Boolean(session?.demo);
-    const admin = adminMember && (demo || verifiedAuthenticator(session?.access_token));
-    return {user,admin,adminMfaRequired:configured && adminMember && !admin,accountType,demo,configured};
+    const admin = Boolean(adminMember && (demo || verifiedAuthenticator(session?.access_token)));
+    const adminMfaRequired = configured && Boolean(adminMember) && !admin;
+    return {user,admin,adminMfaRequired,accountType,demo,configured,
+      canManageAdmins:admin && adminMember.can_manage_admins === true,
+      promptForAdminMfa:adminMfaRequired && adminMember.prompt_for_admin_mfa === true};
   };
   function remember(){try{if(session)storage?.setItem(storageKey,JSON.stringify(session));else storage?.setItem(storageKey,'null');}catch{}}
-  function clear(){session=null;user=null;adminMember=false;accountType=null;mfaAttempt=null;remember();onChange(state());}
+  function clear(){session=null;user=null;adminMember=null;accountType=null;mfaAttempt=null;remember();onChange(state());}
   async function request(path,{method='GET',body,token}={}){
     const response=await fetcher(`${config.supabaseUrl}${path}`,{method,headers:{apikey:config.supabaseKey,'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});
     const text=await response.text();let result=null;try{result=text?JSON.parse(text):null;}catch{}
@@ -57,7 +60,7 @@ export function createAccountClient(config,{
   async function token(){
     const previousAdmin = state().admin;
     session = readSession();
-    if (!session && user) { user=null; adminMember=false; accountType=null; mfaAttempt=null; onChange(state()); }
+    if (!session && user) { user=null; adminMember=null; accountType=null; mfaAttempt=null; onChange(state()); }
     else if (previousAdmin !== state().admin) onChange(state());
     if(!configured||!session||session.demo)return null;
     if(session.expires_at*1000>Date.now()+60000)return session.access_token;
@@ -71,10 +74,10 @@ export function createAccountClient(config,{
     return refreshing;
   }
   async function loadRole(){
-    adminMember=false;
+    adminMember=null;
     accountType=null;
-    const rows=await request('/rest/v1/admin_users?select=user_id',{token:await token()});
-    adminMember=Boolean(user && Array.isArray(rows) && rows.some(row=>row.user_id===user.id));
+    const rows=await request('/rest/v1/admin_users',{token:await token()});
+    if(user && Array.isArray(rows))adminMember=rows.find(row=>row.user_id===user.id)??null;
     if (!adminMember) mfaAttempt=null;
     try {
       const type=await request('/rest/v1/rpc/current_account_type',{method:'POST',body:{},token:await token()});
@@ -87,7 +90,7 @@ export function createAccountClient(config,{
       const demos=[{email:'admin@demo.local',password:'Admin123!',id:'demo-admin',role:'admin'},{email:'student@demo.local',password:'Student123!',id:'demo-student',role:'user'}];
       const match=demos.find(n=>n.email===email.trim().toLowerCase()&&n.password===password);
       if(!match)throw new Error('Incorrect demo email or password.');
-      user={id:match.id,email:match.email};adminMember=match.role==='admin';session={demo:true,user,role:match.role};remember();onChange(state());return state();
+      user={id:match.id,email:match.email};adminMember=match.role==='admin'?{user_id:user.id}:null;session={demo:true,user,role:match.role};remember();onChange(state());return state();
     }
     const result=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:email.trim(),password}});
     session={...result,expires_at:result.expires_at??Math.floor(Date.now()/1000)+result.expires_in};user=result.user;remember();
@@ -140,16 +143,16 @@ export function createAccountClient(config,{
     if (!verifiedUser?.id) throw new Error('Your account could not be verified. Please sign in again.');
     // Keep only the Supabase session, never the Google provider's access token.
     session={access_token:result.access_token,refresh_token:result.refresh_token,expires_at:Math.floor(Date.now()/1000)+result.expires_in,user:verifiedUser};
-    user=verifiedUser;adminMember=false;mfaAttempt=null;remember();
+    user=verifiedUser;adminMember=null;mfaAttempt=null;remember();
     try { await loadRole(); } catch { clear(); throw new Error('Account permissions could not be loaded. Check the database setup and sign in again.'); }
     onChange(state());return state();
   }
   function cancelGoogleSignIn() { try { legacyStorage?.removeItem(oauthKey); } catch {} }
   async function restore(){
     const saved=readSession();
-    if(!saved){session=null;user=null;adminMember=false;accountType=null;mfaAttempt=null;onChange(state());return state();}
+    if(!saved){session=null;user=null;adminMember=null;accountType=null;mfaAttempt=null;onChange(state());return state();}
     if(!configured&&saved.demo){
-      const role=saved.role==='admin'?'admin':'user';user={id:role==='admin'?'demo-admin':'demo-student',email:role==='admin'?'admin@demo.local':'student@demo.local'};adminMember=role==='admin';session={demo:true,user,role};onChange(state());return state();
+      const role=saved.role==='admin'?'admin':'user';user={id:role==='admin'?'demo-admin':'demo-student',email:role==='admin'?'admin@demo.local':'student@demo.local'};adminMember=role==='admin'?{user_id:user.id}:null;session={demo:true,user,role};onChange(state());return state();
     }
     if(!configured||saved.demo)return state();
     if (session?.access_token !== saved.access_token && session?.refresh_token !== saved.refresh_token) mfaAttempt=null;
@@ -162,7 +165,7 @@ export function createAccountClient(config,{
     if(configured&&user){
       try { await loadRole(); }
       catch {
-        adminMember=false;
+        adminMember=null;
         throw new Error('Could not verify administrator access. Check your connection and try again.');
       } finally { onChange(state()); }
     }
@@ -171,6 +174,14 @@ export function createAccountClient(config,{
   async function requireAdmin(){
     await checkAdminMembership();
     if (!state().admin) throw new Error('Use your authenticator to unlock administrator tools.');
+  }
+
+  async function addAdmin(email) {
+    await requireAdmin();
+    if (!state().canManageAdmins) throw new Error('Only the main administrator can add administrators.');
+    return request('/rest/v1/rpc/campus_add_admin',{
+      method:'POST',token:await token(),body:{p_email:email.trim()}
+    });
   }
 
   async function beginAdminMfa() {
@@ -243,6 +254,7 @@ export function createAccountClient(config,{
     cancelGoogleSignIn,
     signOut: () => exclusive(signOut),
     requireAdmin: () => exclusive(requireAdmin),
+    addAdmin: email => exclusive(() => addAdmin(email)),
     beginAdminMfa: () => exclusive(beginAdminMfa),
     verifyAdminMfa: (factorId, code) => exclusive(() => verifyAdminMfa(factorId, code))
   };

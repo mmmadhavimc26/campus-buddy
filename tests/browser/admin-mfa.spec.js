@@ -2,10 +2,11 @@ import {test,expect} from '@playwright/test';
 import {testAccessToken} from '../auth-fixtures.mjs';
 import {locations,paths} from '../../src/data.js';
 
-async function mockAuth(page,{administrator = true, registered = false} = {}) {
+async function mockAuth(page,{administrator = true, registered = false, mainAdmin = false, newlyGranted = false} = {}) {
   const origin = 'https://campus-mfa.example';
   const user = {id:'test-account',email:'person@example.test'};
   const calls = [];
+  const grants = [];
   const firstToken = testAccessToken('aal1','password');
   const verifiedToken = testAccessToken();
   const setupKey = 'JBSWY3DPEHPK3PXP';
@@ -23,8 +24,16 @@ async function mockAuth(page,{administrator = true, registered = false} = {}) {
     if (path === '/auth/v1/user') {
       return send({...user,factors:registered?[{id:'test-factor',factor_type:'totp',status:'verified',friendly_name:'My phone'}]:[]});
     }
-    if (path === '/rest/v1/admin_users') return send(administrator?[{user_id:user.id}]:[]);
+    if (path === '/rest/v1/admin_users') return send(administrator?[{
+      user_id:user.id,can_manage_admins:mainAdmin,prompt_for_admin_mfa:newlyGranted
+    }]:[]);
     if (path === '/rest/v1/rpc/current_account_type') return send('visitor');
+    if (path === '/rest/v1/rpc/campus_add_admin') {
+      expect(request.headers().authorization).toBe('Bearer '+verifiedToken);
+      const {p_email}=request.postDataJSON();
+      grants.push(p_email);
+      return send(true);
+    }
     if (path === '/rest/v1/locations') return send(locations);
     if (path === '/rest/v1/paths') return send(paths);
     if (path.startsWith('/auth/v1/factors')) {
@@ -44,7 +53,7 @@ async function mockAuth(page,{administrator = true, registered = false} = {}) {
     }
     return send({},404);
   });
-  return {user,calls,setupKey};
+  return {user,calls,setupKey,grants};
 }
 
 async function signIn(page,user) {
@@ -91,7 +100,34 @@ test('an enrolled administrator verifies without enrolling again, and can cancel
   await page.getByLabel('Six-digit authenticator code').fill('012345');
   await page.getByRole('button',{name:'Unlock admin tools'}).click();
   await expect(page.locator('#admin-dialog')).toBeVisible();
+  await expect(page.locator('#add-admin')).toBeHidden();
   expect(calls).toEqual(['/auth/v1/factors/test-factor/challenge','/auth/v1/factors/test-factor/verify']);
+});
+
+test('the main admin can grant access after authenticator verification',async({page})=>{
+  const {user,grants}=await mockAuth(page,{mainAdmin:true,registered:true});
+  await signIn(page,user);
+  await expect(page.locator('#add-admin')).toBeHidden();
+  await page.getByRole('button',{name:'Verify administrator'}).click();
+  await page.getByLabel('Six-digit authenticator code').fill('012345');
+  await page.getByRole('button',{name:'Unlock admin tools'}).click();
+  await page.getByRole('button',{name:'Add admin',exact:true}).click();
+  await page.getByLabel('Account email').fill('new-admin@example.test');
+  await page.getByRole('button',{name:'Grant admin access'}).click();
+  await expect(page.locator('#grant-admin-status')).toContainText('Added new-admin@example.test.');
+  expect(grants).toEqual(['new-admin@example.test']);
+});
+
+test('a newly granted administrator sees authenticator setup immediately after sign-in',async({page})=>{
+  const {user,calls}=await mockAuth(page,{newlyGranted:true});
+  await signIn(page,user);
+  await expect(page.getByRole('img',{name:'Scan to set up your administrator authenticator'})).toBeVisible();
+  await expect(page.locator('#admin-dialog')).toBeHidden();
+  await page.getByLabel('Six-digit authenticator code').fill('012345');
+  await page.getByRole('button',{name:'Unlock admin tools'}).click();
+  await expect(page.locator('#admin-dialog')).toBeVisible();
+  await expect(page.locator('#add-admin')).toBeHidden();
+  expect(calls).toEqual(['/auth/v1/factors','/auth/v1/factors/test-factor/challenge','/auth/v1/factors/test-factor/verify']);
 });
 
 test('ordinary visitors can sign in and browse without an authenticator prompt',async({page})=>{

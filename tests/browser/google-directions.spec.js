@@ -81,6 +81,7 @@ test('current location is opt-in and used as the origin', async ({page, context}
   expect(await page.evaluate(() => window.mapsCalls)).toBeUndefined();
   await dialog.getByRole('button', {name: 'Show walking route'}).click();
   await expect(dialog.getByRole('status')).toContainText('Google estimate');
+  expect((await page.evaluate(() => window.mapsCalls))[0].origin).toEqual({lat: 19.025, lng: 72.85});
 });
 
 test('denied location permission leaves manual address entry available', async ({page}) => {
