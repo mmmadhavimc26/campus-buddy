@@ -26,6 +26,10 @@ test('gate QR downloads as SVG and the destination excludes other URL data',asyn
   expect(svg).toContain('<svg');
   expect(svg).toContain('<path');
   await page.locator('#gate-qr-close').click();
+  await page.locator('#site-qr-open').click();
+  await expect(page.locator('#gate-qr-link')).toHaveAttribute('href',baseURL+'/');
+  await expect(page.getByRole('img',{name:'QR code for the Campus Buddy website'})).toBeVisible();
+  await expect(page.locator('#gate-qr-download')).toHaveAttribute('download','campus-buddy-website-qr.svg');
 });
 
 test('keyboard selection, nearby facility links, search shortcut and map credits work',async({page})=>{

@@ -1,6 +1,6 @@
 import {locations as demoLocations, paths as demoPaths, layoutVersion} from './data.js';
 import {renderCampusMap} from './campus-map.js';
-import {eligiblePaths, findRoute, validateGraph} from './graph.js';
+import {eligiblePaths, findRoute, routeTurns, validateGraph} from './graph.js';
 import {distancePresentation} from './distance.js';
 import {createAccountClient} from './account.js';
 import {mountAccountUI} from './account-ui.js';
@@ -71,8 +71,8 @@ function applyView(){$('campus-map').setAttribute('viewBox',`${view.x} ${view.y}
 function zoom(factor){const w=Math.max(350,Math.min(1200,view.w*factor));const h=w*.76;view={x:view.x+(view.w-w)/2,y:view.y+(view.h-h)/2,w,h};applyView();}
 function visiblePlaces(){return locations.filter(n=>n.kind!=='junction');}
 function matchedPlaces(){const query=$('search').value.trim().toLowerCase();return visiblePlaces().filter(n=>(category==='All places'||n.category===category)&&(!savedOnly||favorites.includes(n.id))&&[n.name,n.category,...n.aliases].some(s=>s.toLowerCase().includes(query)));}
-function renderMap(){
-  $('campus-map').innerHTML=renderCampusMap({locations,paths,route,stepFreeOnly:$('step-free-only').checked,selected,visibleIds:new Set(matchedPlaces().map(n=>n.id))});
+function renderMap(turns=routeTurns(locations,usablePaths(),route)){
+  $('campus-map').innerHTML=renderCampusMap({locations,paths,route,turns,stepFreeOnly:$('step-free-only').checked,selected,visibleIds:new Set(matchedPlaces().map(n=>n.id))});
   applyView();
 }
 
@@ -127,12 +127,31 @@ function showRoute(result, algorithm = 'bfs', name = '', refresh = false) {
     $('building-card').hidden=true;
   }
   route=result.route;
-  renderMap();
+  const turns=routeTurns(locations,usablePaths(),route);
+  renderMap(turns);
   const display=distancePresentation(result);
-  $('route-result').innerHTML=route.length?`${result.distanceVerified?`<div class="route-summary"><div><strong>${display.value}<small> ${display.unit}</small></strong><small>Distance</small></div><div><strong>${display.time}<small> min</small></strong><small>Walking time</small></div></div>`:'<p class="route-notice">Distance not measured. Walking time unavailable.</p>'}${route.length===1?'<p class="muted">The starting point and destination are the same.</p>':`<ol class="route-steps">${route.filter(id=>byId(id).kind!=='junction').map(id=>`<li>${esc(byId(id).name)}</li>`).join('')}</ol>`}<button class="text-button" id="clear-route">Clear route</button>`:'<p class="empty">No connected route was found. Try another destination.</p>';
-  if (name && route.length) $('route-result').innerHTML = `<p class="muted">${esc(name)} route</p>${$('route-result').innerHTML}`;
-  if (!route.length && $('step-free-only').checked) $('route-result').innerHTML = '<p class="empty">No connected route with verified step-free paths was found.</p>';
-  if (!route.length) $('route-result').innerHTML += '<button class="text-button" id="clear-route">Clear route</button>';
+  const clear='<button class="text-button" id="clear-route">Clear route</button>';
+  let content;
+  if (!route.length) {
+    content=$('step-free-only').checked
+      ? '<p class="empty">No connected route with verified step-free paths was found.</p>'
+      : '<p class="empty">No connected route was found. Try another destination.</p>';
+  } else if (route.length===1) {
+    content='<p class="muted">The starting point and destination are the same.</p>';
+  } else {
+    const distance=result.distanceVerified
+      ? `<div class="route-summary"><div><strong>${display.value}<small> ${display.unit}</small></strong><small>${display.label}</small></div><div><strong>${display.time}<small> min</small></strong><small>Walking time</small></div></div>`
+      : '<p class="route-notice">Distance not measured. Walking time unavailable.</p>';
+    const stops=route.filter(id=>byId(id).kind!=='junction').map(id=>`<li>${esc(byId(id).name)}</li>`).join('');
+    const steps=turns.map(turn=>`<li>${turn.instruction}</li>`).join('');
+    content=`${distance}
+      <ol class="route-steps" aria-label="Landmarks on the route">${stops}</ol>
+      <section class="route-directions"><h3>Walking directions</h3>
+        <p>Start at ${esc(byId(route[0]).name)}. Follow the blue path to ${esc(byId(route.at(-1)).name)}.</p>
+        ${steps?`<p class="muted">Match the numbered turns to the campus drawing.</p><ol class="route-turns">${steps}</ol>`:''}
+      </section>`;
+  }
+  $('route-result').innerHTML=(name&&route.length?`<p class="muted">${esc(name)} route</p>`:'')+content+clear;
   $('clear-route').onclick=clearRoute;
 }
 function refreshRoute() {
@@ -261,7 +280,7 @@ if(!cloud){
 mountFeedbackInbox({account,api,cloud,read,save,byId});
 mountTools({account,api,cloud,read,save,selectLocation,setTab,
   graph:()=>({locations,paths,route,allowed:usablePaths()})});
-mountGateQr();
+mountGateQr({getGate:()=>byId('gate')});
 const walking=mountWalking({byId,shortest,preview:mountGoogleDirections(config)});
 publishing = mountPublishLocation({account, rpc, cloud, read, save, getGraph: () => ({locations, paths}), show2D: renderMap, onPublished: async published => {
   category='All places';savedOnly=false;$('search').value='';setTab('explore');

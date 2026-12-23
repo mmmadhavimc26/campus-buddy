@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {findRoute,validateGraph,routeCoordinates} from '../src/graph.js';
+import {findRoute,validateGraph,routeCoordinates,routeTurns} from '../src/graph.js';
 import {locations,paths} from '../src/data.js';
 import {distancePresentation} from '../src/distance.js';
 test('every demo location pair has a valid route for each algorithm',()=>{
@@ -20,6 +20,11 @@ test('unverified and mixed weights never produce walking-time claims',()=>{
   const verified=findRoute(locations,edges,'gate','library');
   assert.equal(verified.distanceVerified,true);assert.equal(verified.minutes,Math.ceil(verified.distance/80));
   assert.equal(distancePresentation(verified).unit,'m');
+  assert.equal(distancePresentation(verified).label,'Verified route distance');
+  const measured=edges.map(edge=>({...edge,measured_by_team:true}));
+  assert.equal(distancePresentation(findRoute(locations,measured,'gate','library')).label,'Measured by us');
+  measured.find(edge=>edge.from==='gate').measured_by_team=false;
+  assert.equal(findRoute(locations,measured,'gate','library').distanceMeasuredByTeam,false);
   edges.find(e=>e.from==='gate').distance_verified=false;
   assert.equal(findRoute(locations,edges,'gate','library').minutes,null);
 });
@@ -27,6 +32,9 @@ test('highlighted path preserves intermediate bends in either direction',()=>{
   const edge=paths.find(e=>e.points.length>2),a=locations.find(n=>n.id===edge.from),b=locations.find(n=>n.id===edge.to);
   assert.deepEqual(routeCoordinates(locations,paths,[a.id,b.id]),edge.points);
   assert.deepEqual(routeCoordinates(locations,paths,[b.id,a.id]),[...edge.points].reverse());
+  const forward=routeTurns(locations,paths,[a.id,b.id]);
+  assert.ok(forward.length>0);
+  assert.ok(routeTurns(locations,paths,[b.id,a.id]).some(turn=>turn.instruction!==forward.at(-1).instruction));
 });
 test('BFS minimizes edges while Dijkstra minimizes weighted distance',()=>{
   const nodes=locations.slice(0,3),[a,b,c]=nodes.map(n=>n.id),edges=[{from:a,to:b,distance:100},{from:a,to:c,distance:10},{from:c,to:b,distance:10}];

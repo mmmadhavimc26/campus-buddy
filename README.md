@@ -46,6 +46,12 @@ Browser tests use Microsoft Edge. The connection check is read-only. Local setti
 
 Map credits and the reference image license are in assets/ATTRIBUTION.md.
 
+## Directions and QR codes
+
+Directions lists campus landmarks and marks turns on the highlighted drawing. If every segment has a measured distance, the result shows metres and estimated walking time. The **Measured by us** label means that your team entered a field measurement for every segment through **Manage locations → Walkway access**. Apply the private `supabase/team-measured-paths.sql` migration before saving shared measurements. Google route previews display Google estimates.
+
+**Website QR code** opens the site's main page. **Gate QR code** opens Directions with the gate selected. Open either QR on the deployed site and select **Download QR code** to save the SVG.
+
 ## Local verification and administration
 
 Run `npm run audit:data` to check the bundled graph, unknown access flags and reference floors. This inventory does not inspect live data. The private project copy includes `AUDIT.md` for the baseline comparison and `DEPLOYMENT.md` for the release steps.
@@ -74,10 +80,10 @@ From the parent folder run `npm --prefix .\campus-buddy run demo` in PowerShell.
 
 - **3D campus map** projects the traced polygons into a rotating model. Drag or use the rotation buttons, adjust tilt and magnification, then select a building for details. Find a route first to see its overlay. Heights are illustrative. Source attribution and CC BY-SA terms are in assets/ATTRIBUTION.md.
 - **Compare routes** uses the Directions endpoints, closures and step-free filter. The panel shows connections, visited nodes, graph cost, mean time and the sequence including junctions. DFS depends on adjacency order. Timings are approximate and can round to zero. Reopen the view after an update to compare the latest graph.
-- **Live GPS** requires browser permission and a secure origin such as localhost or HTTPS. The north-up plot uses device coordinates and approximate landmark pins. It keeps the last 120 fixes in memory and stops on hiding or closing. It does not align the device with individual rooms or corridors.
-- **Lost and found** requires sign-in. Submit a Lost or Found listing, switch to an administrator to approve or hide it, then respond from another account. A response is shared with the poster and administrators. Arrange a safe meeting, check evidence and confirm the return manually. Use Refresh listings to pull new activity. Demo records are accessible in this browser's storage, so use fictional information only.
+- **Live GPS** requires browser permission and HTTPS or localhost. The campus drawing highlights the nearest reference landmark when the fix is within 60 m and its reported accuracy is within 50 m. The distance selector shows a straight-line estimate to landmarks with reference coordinates. The GPS trail keeps up to 120 fixes in memory and clears when tracking stops or the view closes.
+- **Lost and found** requires sign-in. Submit a Lost or Found listing with a text location and a required campus pin. Drop it by hand or use **Use my location to suggest a pin** to place it at a nearby reference landmark, then adjust it to the item's location. Use **Item map** to see the pins for matching listings. An administrator can approve or hide a listing, and another account can submit a private claim. A response is shared with the poster and administrators. Arrange a safe meeting, check evidence and confirm the return manually. Use Refresh listings to pull new activity. Demo records are accessible in this browser's storage, so use fictional information only.
 
-For shared listings, privately review and test supabase/lost-found.sql on staging after schema.sql. It adds lost_items, item_claims and change_lost_status. The fresh installation bundle includes it. Check unauthenticated denial, two unrelated accounts, poster and administrator visibility, duplicate claims and conflicting status changes before release. No push notifications, attachments or automatic ownership checks are provided.
+For shared listings, apply the private lost-and-found and admin authenticator migrations. Apply `supabase/lost-item-pins.sql` to enable item pins on an existing deployment. The fresh installation bundle includes it. Check unauthenticated denial, two unrelated accounts, poster and administrator visibility, duplicate claims and conflicting status changes before release. No push notifications, attachments or automatic ownership checks are provided.
 
 ## Getting to the Canteen and sharing a pin
 
@@ -85,4 +91,4 @@ Select **Canteen** in the directory or on the map. **Directions** immediately co
 
 For places with matching geographic reference IDs, **Walk with Google Maps** passes a destination and walking mode to Google Maps. The device supplies the origin. **Share destination** sends a standalone pin via the system share sheet or copies a link. **Live GPS → Start tracking → Share my current location** shares a single current fix only when requested. Anyone with the link can view the pin. No campus account information is included. External programs can handle or retain shared links.
 
-The links work without a Maps key. The optional in-app Google route preview uses the configured browser key and Maps services. Google directions do not receive internal walkway restrictions. Verify that the Canteen coordinates in reference-data/landmark-distance-estimates.json correspond to the pedestrian entrance on site. The SVG layout has no surveyed conversion to geographic coordinates.
+The links work without a Maps key. The optional in-app Google route preview uses the configured browser key and Maps services. Choose **Canteen → Football Ground** in Directions to send the selected start and the ground’s Google Place ID. The resulting walking estimate follows Google’s mapped paths. Google directions do not receive internal walkway restrictions. Verify that the Canteen coordinates in reference-data/landmark-distance-estimates.json correspond to the pedestrian entrance on site. The SVG layout has no surveyed conversion to geographic coordinates.

@@ -19,11 +19,12 @@ function drawPin(map, point) {
   map.append(pin);
 }
 
-function createMap(getGraph) {
+export function createCampusPreview(getGraph) {
   const map = document.createElementNS(svgNS, 'svg');
   map.setAttribute('viewBox', `0 0 ${width} ${height}`);
   map.setAttribute('class', 'suggestion-map');
-  map.innerHTML = renderCampusMap(getGraph());
+  const {locations,paths} = getGraph();
+  map.innerHTML = renderCampusMap({locations,paths});
   map.querySelectorAll('[data-location]').forEach(node => {
     for (const attr of ['data-location', 'role', 'tabindex', 'aria-label', 'aria-pressed']) node.removeAttribute(attr);
     node.setAttribute('aria-hidden', 'true');
@@ -35,9 +36,16 @@ export function mountSuggestionPin({panel, container, hint, clear, getGraph}) {
   let point = null;
   let map;
   let resetView = () => {};
+  function place(next,message='Pin placed. Tap again or use the arrow keys to move it.') {
+    if (!next) return;
+    point = next;
+    if (map) drawPin(map, point);
+    clear.disabled = false;
+    hint.textContent = message;
+  }
   panel.addEventListener('toggle', () => {
     if (!panel.open || container.firstChild) return;
-    map = createMap(getGraph);
+    map = createCampusPreview(getGraph);
     map.classList.add('suggestion-map-picker');
     map.setAttribute('role', 'button');
     map.setAttribute('tabindex', '0');
@@ -100,14 +108,6 @@ export function mountSuggestionPin({panel, container, hint, clear, getGraph}) {
       map.addEventListener(type, () => { drag = null; });
     }
 
-    function place(next) {
-      if (!next) return;
-      point = next;
-      drawPin(map, point);
-      clear.disabled = false;
-      hint.textContent = 'Pin placed. Tap again or use the arrow keys to move it.';
-    }
-
     map.addEventListener('click', event => {
       if (dragged) { dragged = false; return; }
       const matrix = map.getScreenCTM();
@@ -141,7 +141,7 @@ export function mountSuggestionPin({panel, container, hint, clear, getGraph}) {
     clear.disabled = true;
   }
   clear.addEventListener('click', reset);
-  return {value: () => point, reset};
+  return {value: () => point, reset, place};
 }
 
 export function showSuggestionPin(row, getGraph) {
@@ -154,7 +154,7 @@ export function showSuggestionPin(row, getGraph) {
   preview.append(label);
   preview.addEventListener('toggle', () => {
     if (!preview.open || preview.children.length > 1) return;
-    const map = createMap(getGraph);
+    const map = createCampusPreview(getGraph);
     map.setAttribute('role', 'img');
     map.setAttribute('aria-label', 'Campus map with the suggested location marked');
     drawPin(map, point);

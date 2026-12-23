@@ -119,3 +119,22 @@ test('configured preview routes to the Canteen pin and resets to campus on reope
   expect(link.searchParams.get('destination')).toContain('Veermata');
   expect(link.searchParams.has('origin')).toBe(false);
 });
+
+test('Football Ground preview uses the Google place and the chosen Canteen start',async({page})=>{
+  await setup(page);
+  await page.locator('#google-close').click();
+  await page.getByRole('tab',{name:'Directions',exact:true}).click();
+  await page.locator('#start').selectOption('canteen');
+  await page.locator('#destination').selectOption('ground');
+  const links=page.locator('#route-links');
+  const external=new URL(await links.getByRole('link',{name:'Walk with Google Maps'}).getAttribute('href'));
+  expect(external.searchParams.get('origin')).toBe('19.0225233,72.8562021');
+  expect(external.searchParams.get('destination_place_id')).toBe('ChIJ_xTH6ybP5zsRW9q0eFDTt9M');
+  await links.getByRole('button',{name:'Preview Google route'}).click();
+  await expect(page.locator('#google-title')).toHaveText('Walk to Football Ground');
+  await expect(page.getByLabel('Starting address')).toHaveValue('19.0225233,72.8562021');
+  await page.locator('#google-compute').click();
+  await expect(page.locator('#google-status')).toContainText('Google estimate');
+  const [request]=await page.evaluate(()=>window.mapsCalls);
+  expect(request).toMatchObject({origin:{lat:19.0225233,lng:72.8562021},destination:'places/ChIJ_xTH6ybP5zsRW9q0eFDTt9M'});
+});

@@ -22,7 +22,7 @@ export function validateGraph(locations, paths) {
   }
   if (!locations.some(n => n.kind !== 'junction')) throw new Error('No selectable campus locations.');
   for (const e of paths) {
-    if ([e.is_closed,e.step_free,e.distance_verified].some(flag => flag != null && typeof flag !== 'boolean')) throw new Error('Invalid walkway status.');
+    if ([e.is_closed,e.step_free,e.distance_verified,e.measured_by_team].some(flag => flag != null && typeof flag !== 'boolean')) throw new Error('Invalid walkway status.');
     if (!ids.has(e.from) || !ids.has(e.to) || !Number.isFinite(e.distance) || e.distance <= 0) throw new Error('Invalid campus connection.');
     if(e.points!==undefined&&e.points!==null){
       if(!Array.isArray(e.points)||e.points.length<2||!e.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw new Error('Invalid walkway geometry.');
@@ -34,7 +34,7 @@ export function validateGraph(locations, paths) {
 export function findRoute(locations, paths, start, end, algorithm='dijkstra') {
   validateGraph(locations, paths);
   const graph = new Map(locations.map(n=>[n.id,[]]));
-  for (const p of routingPaths(eligiblePaths(paths))) { graph.get(p.from).push({id:p.to,distance:p.distance,verified:p.distance_verified===true}); graph.get(p.to).push({id:p.from,distance:p.distance,verified:p.distance_verified===true}); }
+  for (const p of routingPaths(eligiblePaths(paths))) { graph.get(p.from).push({id:p.to,distance:p.distance,verified:p.distance_verified===true,team:p.measured_by_team===true}); graph.get(p.to).push({id:p.from,distance:p.distance,verified:p.distance_verified===true,team:p.measured_by_team===true}); }
   if (!graph.has(start) || !graph.has(end)) throw new Error('Select valid campus locations.');
   if (!['bfs','dfs','dijkstra'].includes(algorithm)) throw new Error('Unknown algorithm.');
   const frontier=[start], discovered=new Set([start]), visited=[], parent=new Map(), cost=new Map([[start,0]]);
@@ -44,9 +44,11 @@ export function findRoute(locations, paths, start, end, algorithm='dijkstra') {
     visited.push(current);
     if (current===end) {
       const route=[end]; while (route[0]!==start) route.unshift(parent.get(route[0]));
-      const distance=route.slice(1).reduce((sum,id,i)=>sum+graph.get(route[i]).find(e=>e.id===id).distance,0);
-      const distanceVerified=route.slice(1).every((id,i)=>graph.get(route[i]).find(e=>e.id===id).verified);
-      return {route,distance,distanceVerified,minutes:distanceVerified?Math.ceil(distance/80):null,visited};
+      const legs=route.slice(1).map((id,i)=>graph.get(route[i]).find(e=>e.id===id));
+      const distance=legs.reduce((sum,edge)=>sum+edge.distance,0);
+      const distanceVerified=legs.every(edge=>edge.verified);
+      const distanceMeasuredByTeam=distanceVerified && legs.length>0 && legs.every(edge=>edge.team);
+      return {route,distance,distanceVerified,distanceMeasuredByTeam,minutes:distanceVerified?Math.ceil(distance/80):null,visited};
     }
     for (const next of graph.get(current)) {
       const candidate=cost.get(current)+next.distance;
@@ -72,4 +74,21 @@ export function routeCoordinates(locations,paths,route){
     result.push(...(edge.from===from?line:[...line].reverse()).slice(1));
   }
   return result;
+}
+
+export function routeTurns(locations,paths,route){
+  const points=routeCoordinates(locations,paths,route);
+  const turns=[];
+  for(let index=1;index<points.length-1;index++){
+    const [x,y]=points[index];
+    const [beforeX,beforeY]=points[index-1], [afterX,afterY]=points[index+1];
+    const dx=x-beforeX, dy=y-beforeY, nextX=afterX-x, nextY=afterY-y;
+    if(Math.min(Math.hypot(dx,dy),Math.hypot(nextX,nextY))<12)continue;
+    const turn=Math.atan2(dx*nextY-dy*nextX,dx*nextX+dy*nextY);
+    if(Math.abs(turn)<Math.PI/5)continue;
+    const previous=turns.at(-1);
+    if(previous&&Math.hypot(previous.x-x,previous.y-y)<24)continue;
+    turns.push({x,y,instruction:Math.abs(turn)>Math.PI*.85?'Follow the bend':turn>0?'Turn right':'Turn left'});
+  }
+  return turns;
 }

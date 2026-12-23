@@ -9,7 +9,7 @@ export function mountTools(options){
     $(id+'-close').onclick=()=>$(id+'-dialog').close();
   }
   mountModel(options);
-  mountGPS();
+  mountGPS(options);
   mountLost(options);
   function compare(){
     const {locations,allowed}=options.graph();

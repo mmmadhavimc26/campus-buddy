@@ -13,7 +13,7 @@ export function mountGoogleDirections(config) {
   const dialog = $('google-dialog');
   const status = $('google-status');
   const key = config.googleMapsBrowserKey;
-  let mapsPromise, map, destination=campus;
+  let mapsPromise, map, destination=campus, destinationPin;
   let lines = [];
   let revision = 0;
   let callbackId = 0;
@@ -64,18 +64,20 @@ export function mountGoogleDirections(config) {
   }
   function updateLink() {
     const url = new URL('https://www.google.com/maps/dir/');
-    url.search = new URLSearchParams({api: '1', destination: typeof destination==='string'?destination:destination.lat+','+destination.lng, travelmode: 'walking'});
+    url.search = new URLSearchParams({api: '1', destination: destinationPin?.placeId?destinationPin.name:typeof destination==='string'?destination:destination.lat+','+destination.lng, travelmode: 'walking'});
+    if (destinationPin?.placeId) url.searchParams.set('destination_place_id',destinationPin.placeId);
     const origin = $('google-origin').value.trim();
     if (origin) url.searchParams.set('origin', origin);
     $('google-external').href = url.href;
   }
   $('google-origin').oninput = () => { invalidate(); updateLink(); };
   $('google-open').onclick = () => open();
-  function open(name,pin) {
-    destination=pin?{lat:pin.latitude,lng:pin.longitude}:campus;
+  function open(name,pin,start) {
+    destinationPin=pin;
+    destination=pin?.placeId?'places/'+pin.placeId:pin?{lat:pin.latitude,lng:pin.longitude}:campus;
     $('google-title').textContent=pin?'Walk to '+name:'Get to VJTI';
     $('google-map').setAttribute('aria-label',$('google-title').textContent);
-    $('google-origin').value='';
+    $('google-origin').value=start?start.latitude+','+start.longitude:'';
     updateLink();
     $('google-config-note').hidden = Boolean(key);
     $('google-compute').disabled = !key;

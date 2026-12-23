@@ -28,7 +28,7 @@
         <p id="publish-map-hint" class="route-notice" hidden>Click the position of the suggested place. <button type="button" id="publish-pick-cancel" class="text-button">Cancel</button></p>
         <div class="map-viewport" id="map-viewport"><svg id="campus-map" viewBox="0 0 1000 760" role="group" aria-label="Interactive VJTI campus layout. Select a numbered building for details."></svg></div>
         <div class="map-controls"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-reset" aria-label="Reset map view">⌖</button></div>
-        <div class="map-bottom"><div class="legend"><span><i class="legend-building"></i> Building</span><span><i class="legend-path"></i> Path</span><span><i class="legend-route"></i> Route</span></div><button class="text-button" id="gate-qr-open">Gate QR code</button></div>
+        <div class="map-bottom"><div class="legend"><span><i class="legend-building"></i> Building</span><span><i class="legend-path"></i> Path</span><span><i class="legend-route"></i> Route</span></div><div class="dialog-actions"><button class="text-button" id="site-qr-open">Website QR code</button><button class="text-button" id="gate-qr-open">Gate QR code</button></div></div>
 
         <article id="building-card" class="building-card" hidden></article>
       </section>
@@ -36,7 +36,7 @@
     <footer><span>Path access and distances need verification.</span><button class="text-button" id="about-open">About this map</button></footer>
   </main>
   <dialog id="feedback-dialog"><form id="feedback-form"><div class="dialog-heading"><h2>Report a problem</h2><button type="button" id="feedback-close" class="icon-button" aria-label="Close feedback">×</button></div><p id="feedback-mode" class="muted"></p><label class="field">Place<select aria-label="Place" id="feedback-location"></select></label><label class="field">Details<textarea id="feedback-message" required minlength="10" maxlength="2000" rows="5" placeholder="What is incorrect?"></textarea></label><button class="primary" id="feedback-submit">Submit</button><p id="feedback-result" role="status"></p></form></dialog>
-  <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-heading"><h2 id="about-title">About this map</h2><button type="button" id="about-close" class="icon-button" aria-label="Close about">×</button></div><p>This is a student campus navigation project, not an official VJTI service.</p><p>The layout uses the campus signboard photographed in 2012. Buildings and paths may have changed. Paths are inferred and distances have not been measured.</p><h3>Map credit</h3><p>Map of VJTI.JPG by <a href="https://commons.wikimedia.org/wiki/File:Map_of_VJTI.JPG" target="_blank" rel="noopener">Ankitdaf</a>, 13 April 2012. Source image and this modified vector layout: <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Changes include simplified outlines, changed proportions, labels and connecting paths.</p><p><a href="assets/vjti-campus-signboard.jpg" target="_blank" rel="noopener">Original photograph</a></p><p id="data-status" class="muted">Using local map data.</p></dialog>
+  <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-heading"><h2 id="about-title">About this map</h2><button type="button" id="about-close" class="icon-button" aria-label="Close about">×</button></div><p>This is a student campus navigation project, not an official VJTI service.</p><p>The layout uses the campus signboard photographed in 2012. Buildings and paths may have changed. Follow the highlighted path and check campus signs. Walking distances appear when the route has measured walkway lengths.</p><h3>Map credit</h3><p>Map of VJTI.JPG by <a href="https://commons.wikimedia.org/wiki/File:Map_of_VJTI.JPG" target="_blank" rel="noopener">Ankitdaf</a>, 13 April 2012. Source image and this modified vector layout: <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Changes include simplified outlines, changed proportions, labels and connecting paths.</p><p><a href="assets/vjti-campus-signboard.jpg" target="_blank" rel="noopener">Original photograph</a></p><p id="data-status" class="muted">Using local map data.</p></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <dialog id="login-dialog" aria-labelledby="login-title"><form id="login-form"><div class="dialog-heading"><h2 id="login-title">Sign in</h2><button type="button" id="login-close" class="icon-button" aria-label="Close sign in">×</button></div><p class="muted" id="login-note">Sign in with your campus account.</p><button id="google-login" class="google-login-button" type="button" hidden>Continue with Google</button><label class="field">Email<input id="login-email" type="email" autocomplete="username" required maxlength="254"></label><label class="field">Password<input id="login-password" type="password" autocomplete="current-password" required maxlength="200"></label><button class="primary" id="login-submit" type="submit">Sign in</button><p id="login-result" role="status" class="form-message"></p><button type="button" class="text-button" id="signup-open" hidden>Create an account</button><div id="demo-logins" hidden><p class="muted">Demo mode. These accounts use browser data only.</p><button class="demo-account" type="button" id="demo-student">Fill student login</button><button class="demo-account" type="button" id="demo-admin">Fill admin login</button><p class="demo-credentials">Student: student@demo.local / Student123!<br>Admin: admin@demo.local / Admin123!</p></div></form></dialog>
   <dialog id="admin-dialog" class="admin-dialog" aria-labelledby="admin-title"><div class="dialog-heading"><h2 id="admin-title">Manage locations</h2><button type="button" id="admin-close" class="icon-button" aria-label="Close location management">×</button></div><p id="admin-mode" class="muted"></p><div class="dialog-actions"><button type="button" class="estimate-button" id="admin-add-location">Add location</button><button type="button" class="text-button" id="add-admin" hidden>Add admin</button><button type="button" class="text-button" id="requests-open">Missing-location requests</button><button type="button" class="text-button" id="path-status-open">Walkway access</button><button type="button" class="text-button" id="reports-open">Feedback inbox</button></div><label class="field">Location<select aria-label="Location" id="admin-location"></select></label><form id="admin-form"><div class="admin-grid"><label class="field">Name<input id="edit-name" required maxlength="120"></label><label class="field">Category<input id="edit-category" required maxlength="60" list="category-options"><datalist id="category-options"></datalist></label><label class="field">Floor<input id="edit-floor" maxlength="100"></label><label class="field">Room / office<input id="edit-room" maxlength="100"></label></div><label class="field">Opening hours<input id="edit-opening_hours" maxlength="200" placeholder="e.g. Mon–Fri, 9 am–5 pm"></label><label class="field">Description<textarea id="edit-description" rows="3" maxlength="2000"></textarea></label><div class="admin-grid"><label class="field">Facilities (one per line)<textarea id="edit-facilities" rows="3"></textarea></label><label class="field">Other search names (one per line)<textarea id="edit-aliases" rows="3"></textarea></label></div><button class="primary" id="admin-save" type="submit">Save changes</button><p id="admin-result" class="form-message" role="status"></p></form></dialog>
@@ -71,7 +71,7 @@
   </dialog>
   <dialog id="gate-qr-dialog" aria-labelledby="gate-qr-title">
     <div class="dialog-heading"><h2 id="gate-qr-title">Main Gate QR code</h2><button type="button" id="gate-qr-close" class="icon-button" aria-label="Close gate QR code">×</button></div>
-    <p class="muted">Scan to open directions starting at Main Gate (North).</p>
+    <p class="muted" id="gate-qr-origin">Scan to open directions from the main gate.</p>
     <div id="gate-qr-image" class="gate-qr-image"></div>
     <p id="gate-qr-local" class="muted" hidden>This preview code opens a local address. Open the deployed website to generate a code that visitors can scan.</p>
     <div class="dialog-actions"><a id="gate-qr-link">Open directions link</a><a id="gate-qr-download" download="campus-main-gate-qr.svg">Download QR code</a></div>
@@ -121,11 +121,13 @@
 
 
   <dialog id="path-status-dialog" aria-labelledby="path-status-title">
-    <div class="dialog-heading"><h2 id="path-status-title">Manage walkway access</h2><button type="button" id="path-status-close" class="icon-button" aria-label="Close walkway management">×</button></div>
+    <div class="dialog-heading"><h2 id="path-status-title">Manage walkways</h2><button type="button" id="path-status-close" class="icon-button" aria-label="Close walkway management">×</button></div>
     <form id="path-status-form">
       <label class="field">Walkway<select id="path-status-edge" aria-label="Walkway"></select></label>
       <label class="check-field"><input type="checkbox" id="path-closed"> Temporarily closed</label>
       <label class="field">Step-free access<select id="path-step-free" aria-label="Step-free access"><option value="unknown">Unverified</option><option value="true">Verified step-free</option><option value="false">Contains steps or barriers</option></select></label>
+      <label class="field">Distance measured by our team (m)<input id="path-team-metres" type="number" min="0.01" step="any" aria-describedby="path-team-hint"></label>
+      <p class="muted" id="path-team-hint">Enter the length you walked and measured along this segment. Leave the field blank to keep the existing distance.</p>
       <button type="submit" id="path-status-save" class="primary">Save walkway status</button>
       <p id="path-status-result" class="form-message" role="status"></p>
     </form>
@@ -187,8 +189,10 @@
   </dialog>
   <dialog class="admin-dialog extension" id="gps-dialog" aria-labelledby="gps-title">
     <div class="dialog-heading"><h2 id="gps-title">Live GPS</h2><button class="icon-button" id="gps-close" aria-label="Close Live GPS">×</button></div>
-    <p class="muted">Track your position on this device. The trail clears when you stop or leave this view. Geographic pins are approximate and separate from the campus drawing.</p>
-<button id="track" class="primary">Start tracking</button><p id="fix" role="status">Tracking off</p><svg id="trail" viewBox="-160 -140 320 280" hidden aria-label="North-up location trail and reference points"></svg><p id="nearest"></p><button id="share-fix" class="estimate-button" hidden>Share my current location</button><div role="status" id="fix-share-status"></div><small>Shares a single Google Maps pin. Your trail stays private.</small><p class="muted">Blue marks your position. Green dots show reference landmarks. Distances are straight-line estimates.</p>
+    <p class="muted">Track your position on this device. The trail clears when you stop or leave this view.</p>
+<button id="track" class="primary">Start tracking</button><p id="fix" role="status">Tracking off</p><p id="nearest"></p><div id="gps-campus-map" hidden></div>
+<label class="field" id="gps-target-field" hidden>Distance to campus landmark<select id="gps-target"></select></label>
+<p id="gps-target-distance"></p><details id="gps-trail-panel" hidden><summary>GPS trail</summary><svg id="trail" viewBox="-160 -140 320 280" hidden aria-label="North-up location trail and reference points"></svg></details><button id="share-fix" class="estimate-button" hidden>Share my current location</button><div role="status" id="fix-share-status"></div><small>Shares a single Google Maps pin. Your trail stays private.</small><p class="muted">The trail plots your device position. The campus map highlights a nearby landmark. Distances shown here are straight-line estimates.</p>
   </dialog>
   <dialog class="admin-dialog extension" id="lost-dialog" aria-labelledby="lost-title">
     <div class="dialog-heading"><h2 id="lost-title">Lost and found</h2><button class="icon-button" id="lost-close" aria-label="Close Lost and found">×</button></div>
@@ -198,9 +202,16 @@
 <label class="field">Item<input name="title" required maxlength="90"></label>
 <label class="field">Last seen or found near<input name="place" required maxlength="120"></label>
 <label class="field">Public description<textarea name="description" required maxlength="600" placeholder="Keep identifying details private for verification"></textarea></label>
-<button class="primary">Submit for review</button></form></details>
+<details class="suggestion-pin-panel" id="lost-pin-panel"><summary>Place the required item pin</summary>
+  <p class="muted" id="lost-pin-hint" aria-live="polite">Tap the map to place a pin. With the keyboard, press Enter to place it and use the arrow keys to move it.</p>
+  <button type="button" class="text-button" id="lost-pin-gps">Use my location to suggest a pin</button>
+  <div id="lost-pin-map"></div><button type="button" class="text-button" id="lost-pin-clear" disabled>Remove pin</button>
+</details>
+<button type="submit" class="primary">Submit for review</button>
+<p id="lost-post-status" role="status"></p></form></details>
 <label class="field">Search items<input id="lost-search" type="search"></label>
 <div class="dialog-actions"><select id="lost-filter" aria-label="Item type"><option value="">All items</option><option>Lost</option><option>Found</option></select><button id="lost-refresh">Refresh listings</button></div>
+<details class="suggestion-pin-panel" id="lost-map-panel"><summary>Item map</summary><p class="muted">L marks a lost item and F marks a found item. Select a pin to open its report.</p><div id="lost-map"></div></details>
 <p id="lost-status" role="status"></p><div id="items" class="requests-list"></div>
   </dialog>
   <script src="config.js"></script><script type="module" src="src/app.js"></script>

@@ -62,6 +62,12 @@ test('GPS is opt-in, plots moving fixes, clears on stop and close and handles de
   await page.locator('#track').click();
   await page.evaluate(()=>{for(const latitude of [19.0218,19.022])window.sendFix({coords:{latitude,longitude:72.85598,accuracy:8},timestamp:Date.now()});});
   await expect(page.locator('#nearest')).toContainText('Closest reference');
+  await expect(page.locator('#gps-campus-map .gps-landmark-marker')).toBeVisible();
+  await page.locator('#gps-target').selectOption('canteen');
+  await expect(page.locator('#gps-target-distance')).toContainText('in a straight line to Canteen');
+  await page.evaluate(()=>window.sendFix({coords:{latitude:19.022,longitude:72.85598,accuracy:120},timestamp:Date.now()}));
+  await expect(page.locator('#nearest')).toContainText('accuracy is too low');
+  await expect(page.locator('#gps-campus-map')).toBeHidden();
   await expect(page.locator('#trail polyline')).toHaveAttribute('points',/ .*,0$/);
   await page.locator('#track').click();
   await expect(page.locator('#trail')).toBeHidden();
@@ -72,20 +78,27 @@ test('GPS is opt-in, plots moving fixes, clears on stop and close and handles de
   await page.locator('#gps-close').click();
   await expect.poll(()=>page.evaluate(()=>window.cleared.length)).toBe(3);
 });
-test('demo lost property requires login and supports moderation, search, proof and handover',async({page})=>{
+test('demo lost property requires a pin and supports moderation, search, proof and handover',async({page,context})=>{
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({latitude:19.0220494,longitude:72.8560737,accuracy:8});
   await demo(page);
   await page.locator('#lost-open').click();
   await expect(page.locator('#login-dialog')).toBeVisible();
   await page.locator('#login-close').click();
   await login(page,'student');
   await page.locator('#lost-open').click();
-  await page.locator('#new-post summary').click();
+  await page.locator('#new-post > summary').click();
   await page.locator('#post-form select').selectOption('Found');
   for(const [name,value] of Object.entries({title:'Blue folder',place:'Library',description:'<b>Near the gate</b>'}))await page.locator('#post-form [name="'+name+'"]').fill(value);
-  await page.locator('#post-form button').click();
+  await page.locator('#post-form button[type=submit]').click();
+  await expect(page.locator('#lost-post-status')).toHaveText('Place an item pin before submitting.');
+  await page.locator('#lost-pin-gps').click();
+  await expect(page.locator('#lost-pin-hint')).toContainText('Pin placed near Library');
+  await expect(page.locator('#lost-pin-map .suggestion-pin')).toBeVisible();
+  await page.locator('#post-form button[type=submit]').click();
   await expect(page.locator('#items')).toContainText('pending');
   await expect(page.locator('#items b')).toHaveCount(0);
-  await expect(page.locator('#items button')).toHaveCount(0);
+  await expect(page.locator('#items').getByRole('button',{name:'Approve'})).toHaveCount(0);
   await page.locator('#lost-close').click();
   await page.locator('#logout').click();
   await login(page,'admin');
@@ -136,7 +149,7 @@ test('mocked shared board sends only permitted fields and recovers from unavaila
     if(!ready)return send({},404);
     if(path.endsWith('/lost_items')){
       if(req.method()==='POST'){
-        expect(req.postDataJSON()).toEqual({title:'Notebook',place:'Library',description:'Green cover',kind:'Lost'});
+        expect(req.postDataJSON()).toEqual({title:'Notebook',place:'Library',description:'Green cover',kind:'Lost',map_x:512,map_y:380});
         record={...req.postDataJSON(),owner_id:user.id,id:'1',status:'pending',created_at:new Date().toISOString()};
         return send(null,201);
       }
@@ -166,13 +179,23 @@ test('mocked shared board sends only permitted fields and recovers from unavaila
   ready=true;
   await page.locator('#lost-refresh').click();
   await expect(page.locator('#items')).toContainText('Pencil case');
-  await page.locator('#new-post summary').click();
+  await page.locator('#new-post > summary').click();
   await page.locator('#post-form [name=title]').fill('Notebook');
   await page.locator('#post-form [name=place]').fill('Library');
   await page.locator('#post-form textarea').fill('Green cover');
-  await page.locator('#post-form button').click();
+  await page.locator('#lost-pin-panel summary').click();
+  await page.locator('#lost-pin-map svg').press('ArrowRight');
+  await page.locator('#post-form button[type=submit]').click();
   await page.getByText('Approve',{exact:true}).click();
   await expect(page.locator('#items article').first()).toContainText('open');
+  await page.getByRole('button',{name:'Show pin on map'}).click();
+  const pin=page.getByRole('button',{name:'Lost · Notebook'});
+  await expect(pin).toHaveAttribute('transform','translate(512,380)');
+  await pin.press('Enter');
+  await expect(page.locator('#items article').first()).toBeFocused();
+  await page.locator('#lost-search').fill('pencil');
+  await expect(pin).toHaveCount(0);
+  await page.locator('#lost-search').fill('');
   await page.locator('#items textarea').fill('Meet by the north gate');
   await page.getByText('Report a match').click();
   await expect(page.locator('#items')).toContainText('Private response');

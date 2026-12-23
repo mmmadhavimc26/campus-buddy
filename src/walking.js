@@ -1,11 +1,16 @@
-import {pinDistance} from './landmark-estimates.js';
+import {closestCampusPin,loadCampusPins,maxCampusAccuracy,maxLandmarkDistance,requestCampusFix} from './landmark-estimates.js';
 
 const $=id=>document.getElementById(id);
 const coords=p=>p.latitude+','+p.longitude;
-export function mapLink(point,walk=false){
+const footballGround={name:'VJTI Football Ground, Matunga, Mumbai',placeId:'ChIJ_xTH6ybP5zsRW9q0eFDTt9M'};
+
+export function mapLink(point,walk=false,start){
+  const destination=point.placeId?point.name:coords(point);
   const url=new URL(walk?'https://www.google.com/maps/dir/':'https://www.google.com/maps/search/');
-  url.search=new URLSearchParams(walk?{api:'1',destination:coords(point),travelmode:'walking',dir_action:'navigate'}:
-    {api:'1',query:coords(point)});
+  url.search=new URLSearchParams(walk?{api:'1',destination,travelmode:'walking',dir_action:'navigate'}:
+    {api:'1',query:destination});
+  if(point.placeId)url.searchParams.set(walk?'destination_place_id':'query_place_id',point.placeId);
+  if(walk&&start)url.searchParams.set('origin',coords(start));
   return url.href;
 }
 
@@ -41,12 +46,13 @@ export function mountWalking({byId,shortest,preview}){
   }
   function links(container,id){
     if(!container)return;
-    const place=byId(id),pin=pins.find(p=>p.id===id);
+    const place=byId(id),pin=pins.find(p=>p.id===id)??(id==='ground'?footballGround:null);
+    const start=container.id==='route-links'?pins.find(p=>p.id===$('start').value):undefined;
     container.replaceChildren();
     if(!place||!pin)return;
     const link=document.createElement('a'),share=document.createElement('button');
     const note=document.createElement('small'),result=document.createElement('div');
-    link.href=mapLink(pin,true);
+    link.href=mapLink(pin,true,start);
     link.target='_blank';
     link.rel='noopener noreferrer';
     link.textContent='Walk with Google Maps';
@@ -60,7 +66,7 @@ export function mountWalking({byId,shortest,preview}){
       const show=document.createElement('button');
       show.type='button';
       show.textContent='Preview Google route';
-      show.onclick=()=>preview(place.name,pin);
+      show.onclick=()=>preview(place.name,pin,start);
       container.append(show);
     }
     container.append(note,result);
@@ -77,21 +83,29 @@ export function mountWalking({byId,shortest,preview}){
     suggest.disabled=true;
     hint.textContent='Finding nearby campus landmarks…';
     try{
-      const {coords:fix}=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,
-        {enableHighAccuracy:true,timeout:12000,maximumAge:5000}));
+      const [{coords:fix}]=await Promise.all([
+        requestCampusFix(),
+        pinsReady
+      ]);
       if(attempt!==generation)return;
-      const nearest=pins.filter(p=>byId(p.id)).map(p=>({id:p.id,d:pinDistance(p,fix)})).sort((a,b)=>a.d-b.d)[0];
-      if(!nearest||nearest.d>60||fix.accuracy>50){
-        hint.textContent='No reliable starting landmark nearby. Choose one above or use Google Maps.';
+      if(fix.accuracy>maxCampusAccuracy){
+        hint.textContent='No reliable start with location accuracy of ±'+Math.round(fix.accuracy)+' m. Pick a starting point above or try a phone outdoors.';
+        return;
+      }
+      const nearest=closestCampusPin(pins.filter(pin=>byId(pin.id)),fix);
+      if(!nearest||nearest.distance>maxLandmarkDistance){
+        hint.textContent=nearest
+          ? 'The closest mapped landmark is about '+Math.round(nearest.distance)+' m away. Pick your starting point above.'
+          : 'Campus reference pins are unavailable. Pick your starting point above.';
         return;
       }
       const confirm=$('confirm-start');
-      hint.textContent='Closest mapped landmark is about '+Math.round(nearest.d)+' m away. GPS accuracy ±'+Math.round(fix.accuracy)+' m. Confirm where you are.';
-      confirm.textContent='Start at '+byId(nearest.id).name;
+      hint.textContent='Closest mapped landmark is about '+Math.round(nearest.distance)+' m away. GPS accuracy ±'+Math.round(fix.accuracy)+' m. Confirm where you are.';
+      confirm.textContent='Start at '+byId(nearest.point.id).name;
       confirm.hidden=false;
       confirm.onclick=()=>{
-        if(attempt!==generation||!byId(nearest.id))return;
-        $('start').value=nearest.id;
+        if(attempt!==generation||!byId(nearest.point.id))return;
+        $('start').value=nearest.point.id;
         cancel();
         shortest();
       };
@@ -99,11 +113,11 @@ export function mountWalking({byId,shortest,preview}){
       if(attempt===generation)hint.textContent=error.code===1?'Location permission denied. Choose a starting point above.':'Location unavailable. Choose a starting point above.';
     }finally{if(attempt===generation)suggest.disabled=false;}
   };
-  if(window.location?.href){
-    fetch('reference-data/landmark-distance-estimates.json').then(r=>r.json()).then(data=>{
-      pins=data.points.filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude));
+  const pinsReady=window.location?.href
+    ? loadCampusPins().then(points=>{
+      pins=points;
       refresh();
-    }).catch(()=>{hint.textContent='Location pins unavailable. Use the campus route planner.';});
-  }
+    }).catch(()=>{})
+    : Promise.resolve();
   return {refresh,links,cancel};
 }

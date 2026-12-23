@@ -44,8 +44,8 @@ test('GPS suggests Library, confirms before routing and supports single-fix shar
   await expect(page.locator('#start')).toHaveValue('gate');
   await page.locator('#confirm-start').click();
   await expect(page.locator('#start')).toHaveValue('library');
-  await expect(page.locator('#route-result li').first()).toHaveText('Library');
-  await expect(page.locator('#route-result li').last()).toHaveText('Canteen');
+  await expect(page.locator('#route-result .route-steps li').first()).toHaveText('Library');
+  await expect(page.locator('#route-result .route-steps li').last()).toHaveText('Canteen');
   await page.locator('#gps-open').click();
   await expect(page.locator('#share-fix')).toBeHidden();
   await page.locator('#track').click();
@@ -65,7 +65,7 @@ test('no inaccurate GPS snap and manual link fallback when sharing is unavailabl
   await campus(page);
   await page.locator('#navigate').click();
   await page.locator('#suggest-start').click();
-  await expect(page.locator('#origin-hint')).toContainText('No reliable');
+  await expect(page.locator('#origin-hint')).toContainText('accuracy of ±120 m');
   await expect(page.locator('#confirm-start')).toBeHidden();
   await page.locator('#route-links button').click();
   await expect(page.locator('#route-links input')).toHaveValue(/google.com\/maps\/search/);

@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {paths} from '../../src/data.js';
 
 test.beforeEach(async ({page}) => {
   await page.route('**/config.js', route => route.fulfill({contentType: 'text/javascript', body: 'window.CAMPUS_CONFIG = {};'}));
@@ -101,4 +102,23 @@ test('an administrator can add a location with a required pin without opening th
   await page.reload();
   await page.getByRole('searchbox').fill('Admin Help Desk');
   await expect(page.locator('#directory')).toContainText('Admin Help Desk');
+});
+
+test('an admin can record a team measurement and the route shows its source', async ({page}) => {
+  await signInAdmin(page);
+  await page.getByRole('button',{name:'Walkway access',exact:true}).click();
+  const edge=paths.findIndex(path=>path.from==='main'&&path.to==='admin');
+  await page.getByLabel('Walkway',{exact:true}).selectOption(String(edge));
+  await page.getByLabel('Distance measured by our team (m)').fill('24.75');
+  await page.getByRole('button',{name:'Save walkway status'}).click();
+  await expect(page.locator('#path-status-result')).toContainText('saved');
+  await page.getByRole('button',{name:'Close walkway management'}).click();
+  await page.getByRole('button',{name:'Close location management'}).click();
+  await page.getByRole('tab',{name:'Directions',exact:true}).click();
+  await page.locator('#start').selectOption('main');
+  await page.locator('#destination').selectOption('admin');
+  await page.getByRole('button',{name:'Find route',exact:true}).click();
+  await expect(page.locator('.route-summary')).toContainText('24.75');
+  await expect(page.locator('.route-summary')).toContainText('Measured by us');
+  await expect(page.getByRole('heading',{name:'Walking directions'})).toBeVisible();
 });
