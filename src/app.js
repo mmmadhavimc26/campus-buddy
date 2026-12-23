@@ -1,7 +1,7 @@
 import {locations as demoLocations, paths as demoPaths, layoutVersion} from './data.js';
 import {renderCampusMap} from './campus-map.js';
 import {eligiblePaths, findRoute, routeTurns, validateGraph} from './graph.js';
-import {distancePresentation} from './distance.js';
+import {distancePresentation,estimateWalkingMinutes} from './distance.js';
 import {createAccountClient} from './account.js';
 import {mountAccountUI} from './account-ui.js';
 import {locationChanges} from './location-editor.js';
@@ -10,6 +10,7 @@ import {mountTools} from './tools.js';
 import {mountGateQr} from './gate-qr.js';
 import {mountLocationRequests} from './location-requests.js';
 import {mountPathStatus} from './path-status.js';
+import {mountRouteMeasurements,routeMeasurementReference} from './route-measurements.js';
 import {mountPublishLocation} from './publish-location.js';
 import {mountWalking} from './walking.js';
 import {mountGoogleDirections} from './google-directions.js';
@@ -120,6 +121,15 @@ function clearRoute(){
 }
 $('start').onchange=$('destination').onchange=clearRoute;
 let activeTrip;
+function routeDistanceMarkup(result,metres=null) {
+  if(metres!==null)result={
+    distance:metres,distanceVerified:true,distanceMeasuredByTeam:true,minutes:estimateWalkingMinutes(metres)
+  };
+  if(!result.distanceVerified)return '<p class="route-notice">Distance not measured. Walking time unavailable.</p>';
+  const display=distancePresentation(result);
+  return `<div class="route-summary"><div><strong>${display.value}<small> ${display.unit}</small></strong><small>${display.label}</small></div><div><strong>${display.time}<small> min</small></strong><small>Walking time</small></div></div>`;
+}
+
 function showRoute(result, algorithm = 'bfs', name = '', refresh = false) {
   if (!refresh) {
     activeTrip = {start: $('start').value, destination: $('destination').value, algorithm, name};
@@ -129,8 +139,8 @@ function showRoute(result, algorithm = 'bfs', name = '', refresh = false) {
   route=result.route;
   const turns=routeTurns(locations,usablePaths(),route);
   renderMap(turns);
-  const display=distancePresentation(result);
   const clear='<button class="text-button" id="clear-route">Clear route</button>';
+  const reference=route.length>1?routeMeasurementReference(locations,usablePaths(),route):null;
   let content;
   if (!route.length) {
     content=$('step-free-only').checked
@@ -139,12 +149,11 @@ function showRoute(result, algorithm = 'bfs', name = '', refresh = false) {
   } else if (route.length===1) {
     content='<p class="muted">The starting point and destination are the same.</p>';
   } else {
-    const distance=result.distanceVerified
-      ? `<div class="route-summary"><div><strong>${display.value}<small> ${display.unit}</small></strong><small>${display.label}</small></div><div><strong>${display.time}<small> min</small></strong><small>Walking time</small></div></div>`
-      : '<p class="route-notice">Distance not measured. Walking time unavailable.</p>';
+
     const stops=route.filter(id=>byId(id).kind!=='junction').map(id=>`<li>${esc(byId(id).name)}</li>`).join('');
     const steps=turns.map(turn=>`<li>${turn.instruction}</li>`).join('');
-    content=`${distance}
+    content=`<div id="route-distance">${routeDistanceMarkup(result,routeMeasurements.cachedMetres(reference))}</div>
+      <button type="button" class="text-button" id="record-route-total" ${account.state().admin?'':'hidden'}>Record measured total</button>
       <ol class="route-steps" aria-label="Landmarks on the route">${stops}</ol>
       <section class="route-directions"><h3>Walking directions</h3>
         <p>Start at ${esc(byId(route[0]).name)}. Follow the blue path to ${esc(byId(route.at(-1)).name)}.</p>
@@ -153,6 +162,14 @@ function showRoute(result, algorithm = 'bfs', name = '', refresh = false) {
   }
   $('route-result').innerHTML=(name&&route.length?`<p class="muted">${esc(name)} route</p>`:'')+content+clear;
   $('clear-route').onclick=clearRoute;
+  if(reference){
+    const title=byId(route[0]).name+' → '+byId(route.at(-1)).name;
+    const distanceElement=$('route-distance');
+    $('record-route-total').onclick=()=>routeMeasurements.open(reference,title);
+    void routeMeasurements.lookup(reference).then(metres=>{
+      if($('route-distance')===distanceElement)distanceElement.innerHTML=routeDistanceMarkup(result,metres);
+    }).catch(()=>{ /* The route can still show its segment distances. */ });
+  }
 }
 function refreshRoute() {
   if (!activeTrip) return;
@@ -204,6 +221,9 @@ function renderAccount(state){
   if(!state.admin&&$('reports-dialog').open)$('reports-dialog').close();
   if(!state.admin&&$('requests-dialog').open)$('requests-dialog').close();
   if(!state.admin&&$('path-status-dialog').open)$('path-status-dialog').close();
+  if(!state.admin&&$('route-measurement-dialog').open)$('route-measurement-dialog').close();
+  const recordTotal=$('record-route-total');
+  if(recordTotal)recordTotal.hidden=!state.admin;
   publishing?.accountChanged();
   if($('lost-dialog').open && (!state.user || accountId!==state.user.id || (!state.admin && $('lost-dialog').dataset.admin==='true'))) $('lost-dialog').close();
   const identity=state.user?.id??'guest';
@@ -298,6 +318,7 @@ publishing = mountPublishLocation({account, rpc, cloud, read, save, getGraph: ()
   if(place){selectLocation(place.id);toast(`Published ${place.name}. Search for this name in the directory.`);}
 }});
 mountLocationRequests({account, api, cloud, read, save, getGraph: () => ({locations, paths}), onPublish: publishing.open});
+const routeMeasurements=mountRouteMeasurements({account,api,cloud,read,save,onSaved:refreshRoute});
 mountPathStatus({account, api, cloud, read, save, getGraph: () => ({locations, paths}), onSaved: (edge, patch) => {
   paths = paths.map(candidate => candidate.from===edge.from && candidate.to===edge.to ? {...candidate, ...patch} : candidate);
   revision++;
@@ -316,7 +337,7 @@ else await account.restore();
 if(cloud){
   $('data-status').textContent='Connecting to the database…';
   const refresh=()=> {
-    if(!document.hidden && !$('admin-dialog').open) return reloadLocations().catch(()=>{ /* map warning already visible */ });
+    if(!document.hidden && !$('admin-dialog').open && !$('route-measurement-dialog').open) return reloadLocations().catch(()=>{ /* map warning already visible */ });
   };
   await reloadLocations().catch(()=>toast($('data-status').textContent));
   setInterval(refresh,10000);window.addEventListener('focus',refresh);

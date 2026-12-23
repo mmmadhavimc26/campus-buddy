@@ -1,3 +1,5 @@
+import {estimateWalkingMinutes} from './distance.js';
+
 export function eligiblePaths(paths, stepFreeOnly = false) {
   return paths.filter(edge => edge.is_closed !== true && (!stepFreeOnly || edge.step_free === true));
 }
@@ -48,7 +50,7 @@ export function findRoute(locations, paths, start, end, algorithm='dijkstra') {
       const distance=legs.reduce((sum,edge)=>sum+edge.distance,0);
       const distanceVerified=legs.every(edge=>edge.verified);
       const distanceMeasuredByTeam=distanceVerified && legs.length>0 && legs.every(edge=>edge.team);
-      return {route,distance,distanceVerified,distanceMeasuredByTeam,minutes:distanceVerified?Math.ceil(distance/80):null,visited};
+      return {route,distance,distanceVerified,distanceMeasuredByTeam,minutes:distanceVerified?estimateWalkingMinutes(distance):null,visited};
     }
     for (const next of graph.get(current)) {
       const candidate=cost.get(current)+next.distance;

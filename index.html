@@ -120,6 +120,19 @@
 
 
 
+  <dialog id="route-measurement-dialog" aria-labelledby="route-measurement-title">
+    <div class="dialog-heading">
+      <h2 id="route-measurement-title">Record measured route total</h2>
+      <button type="button" class="icon-button" id="route-measurement-close" aria-label="Close route measurement">×</button>
+    </div>
+    <p id="route-measurement-name"></p>
+    <p class="muted">Enter the total your team measured while walking the highlighted route.</p>
+    <form id="route-measurement-form">
+      <label class="field">Measured route total (m)<input id="route-measurement-metres" type="number" min="0.01" step="any" required></label>
+      <button type="submit" id="route-measurement-save" class="primary">Save route measurement</button>
+      <p id="route-measurement-status" role="status"></p>
+    </form>
+  </dialog>
   <dialog id="path-status-dialog" aria-labelledby="path-status-title">
     <div class="dialog-heading"><h2 id="path-status-title">Manage walkways</h2><button type="button" id="path-status-close" class="icon-button" aria-label="Close walkway management">×</button></div>
     <form id="path-status-form">

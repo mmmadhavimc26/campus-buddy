@@ -1,3 +1,5 @@
+export const estimateWalkingMinutes = metres => Math.ceil(metres / 80);
+
 // A positive graph weight alone is not evidence of a measured walking distance.
 export function distancePresentation(result) {
   return result.distanceVerified

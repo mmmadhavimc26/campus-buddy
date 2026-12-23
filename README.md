@@ -48,7 +48,7 @@ Map credits and the reference image license are in assets/ATTRIBUTION.md.
 
 ## Directions and QR codes
 
-Directions lists campus landmarks and marks turns on the highlighted drawing. If every segment has a measured distance, the result shows metres and estimated walking time. The **Measured by us** label means that your team entered a field measurement for every segment through **Manage locations → Walkway access**. Apply the private `supabase/team-measured-paths.sql` migration before saving shared measurements. Google route previews display Google estimates.
+Directions lists campus landmarks and marks turns on the highlighted drawing. If every segment has a measured distance, the result shows metres and estimated walking time. A verified admin can draw a route, select **Record measured total**, and save one field measurement for the highlighted path. Apply the private `supabase/route-measurements.sql` migration before saving shared route totals. The **Measured by us** label appears for a saved total on the matching path or when each segment has a team measurement from **Manage locations → Walkway access**. Apply the private `supabase/team-measured-paths.sql` migration before saving shared measurements. Google route previews display Google estimates.
 
 **Website QR code** opens the site's main page. **Gate QR code** opens Directions with the gate selected. Open either QR on the deployed site and select **Download QR code** to save the SVG.
 
